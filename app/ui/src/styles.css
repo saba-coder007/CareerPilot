@@ -178,3 +178,65 @@ textarea { display:block; resize:vertical; width:100%; flex:1; min-height:290px 
 :lang(ka) { letter-spacing:normal }
 :lang(ka) nav a { font-size:.84rem }
 @media(max-width:600px) { :lang(ka) nav a {font-size:.67rem} }
+
+/* Account navigation and local preview */
+.sign-in { min-height:40px; padding:0 17px; margin-left:6px; white-space:nowrap }
+.account-menu { position:relative; margin-left:6px }
+.avatar { background:var(--accent); color:var(--panel); font-weight:700; width:40px; height:40px; display:grid; place-items:center; border-radius:50% }
+.avatar::-webkit-details-marker { display:none }
+.account-list { position:absolute; right:0; top:calc(100% + 10px); min-width:215px; background:var(--panel); border:1px solid var(--edge); box-shadow:var(--shadow); border-radius:16px; padding:18px }
+.account-list .link { margin-top:14px }
+.account-list button { border-top:1px solid var(--edge); width:100%; padding-top:12px }
+.account-list small,.demo-user small { display:block }
+.auth-header>.row { height:72px; flex-wrap:nowrap }
+.account-back { margin-left:14px }
+.account-page { min-height:calc(100dvh - 73px); display:grid; place-items:center; padding:32px 0 }
+.account-shell { width:min(100%,990px); display:grid; grid-template-columns: .95fr 1.05fr; padding:0; overflow:hidden }
+.account-art { position:relative; isolation:isolate; background:var(--sky); min-height:490px }
+.account-art::before { content:""; position:absolute; inset:0; background:linear-gradient(var(--mist) 0%,var(--mistHeavy) 15%,transparent 38%); z-index:-1 }
+.account-caption { padding:clamp(24px,3.4vw,48px) }
+.account-caption strong { font-size:clamp(1.7rem,3vw,2.45rem); line-height:1.2; letter-spacing:-.04em }
+.account-caption p { max-width:310px; margin-top:9px; color:var(--ink) }
+.account-form { display:flex; flex-direction:column; justify-content:center; padding:clamp(28px,4.4vw,56px); gap:18px; min-width:0 }
+.account-form h1 { font-size:2rem }
+.account-form p { font-size:.94rem; margin-top:-10px }
+.account-form .primary,.google-button { min-height:48px; padding:10px 16px; text-align:center }
+.google-button svg { width:20px; height:20px; flex:none }
+.account-divider { display:flex; align-items:center; gap:14px }
+.account-divider::before,.account-divider::after { content:""; height:1px; flex:1; background:var(--edge) }
+.account-field label { display:block; font-size:.92rem; font-weight:650; margin-bottom:6px }
+.account-input { padding:0 14px; border:1px solid var(--edge); border-radius:12px }
+.account-input:focus-within { outline:2px solid var(--accent) }
+.account-input input { min-width:0; flex:1; height:46px; outline:0 }
+.account-input .link,.forgot { font-size:.86rem }
+.forgot { align-self:flex-end; margin-top:-9px }
+.account-switch { justify-content:center; gap:6px; font-size:.91rem; color:var(--muted) }
+.demo-user { padding:16px; background:var(--paper); border-radius:12px }
+@media(min-width:1021px) and (max-width:1180px) {
+  nav { gap:14px }
+  nav a { gap:5px; font-size:.86rem }
+}
+@media(max-width:800px) {
+  .account-shell { grid-template-columns:1fr; max-width:510px }
+  .account-art { min-height:0; height:120px }
+  .account-caption,.account-art::before { display:none }
+  .account-page { align-items:start; padding:20px 0 }
+  .account-form { padding:24px; gap:15px }
+  .account-form h1 { font-size:1.65rem }
+}
+@media(max-width:600px) {
+  .sign-in { padding:0 12px; min-height:36px; font-size:.86rem; margin-left:3px }
+  .auth-header>.row { height:62px }
+  .account-back { margin-left:6px }
+  .account-menu { margin-left:3px }
+  .avatar { width:36px; height:36px }
+  .account-art { height:90px }
+  .account-form { padding:20px }
+  .site-header>.row { column-gap:4px }
+}
+@media(max-width:390px) {
+  .site-header .brand { font-size:1rem; gap:5px }
+  .site-header .top-tools .tool { min-width:31px }
+  .site-header .sign-in { padding:0 9px }
+  .account-back .icon { display:none }
+}

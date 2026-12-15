@@ -7,6 +7,7 @@ import {sound} from './sound.js'
 import {gameHome} from './game.js'
 import {logbook,report} from './reports.js'
 import {dashboard,jobs,cvPage} from './career.js'
+import {accountPages,accountPage,accountControl} from './account.js'
 
 const defaults=()=>({language:'en',reduce:false,large:false,muted:false,saved:[]})
 const prefsKey='cp:settings'
@@ -78,7 +79,10 @@ function navigation(ctx,page) {
   language.title=t('language')
   const actions=el('div','row top-tools',language,link('saved','tool',icon('save'),el('span','sr',t('saved'))),
     link('settings','tool',icon('settings'),el('span','sr',t('settings'))))
-  return el('header','site-header',el('div','row container',logo,nav,actions))
+  const auth=accountPages.includes(page)
+  if(auth) actions.replaceChildren(language)
+  actions.append(accountControl(ctx,page))
+  return el('header',auth?'site-header auth-header':'site-header',el('div','row container',logo,auth?null:nav,actions))
 }
 
 export async function boot(load,defaultPage='dashboard') {
@@ -156,6 +160,7 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.data=initial()
     ctx.selected=null
     ctx.cv=''
+    ctx.previewUser=false
     ctx.draw()
   }
   ctx.apply=()=>{
@@ -197,14 +202,15 @@ export async function boot(load,defaultPage='dashboard') {
     day=dayKey(Date.now())
     const page=route()
     const playing=page==='climb' && ctx.data.run
-    const content=page==='climb'?gameHome(ctx):page==='cv'?cvPage(ctx):
+    const auth=accountPages.includes(page)
+    const content=auth?accountPage(ctx,page):page==='climb'?gameHome(ctx):page==='cv'?cvPage(ctx):
       page==='jobs'||page==='saved'?jobs(ctx,page):page==='settings'?preferences(ctx):
       page==='history'?logbook(ctx):page==='report' && ctx.data.history.length?
         report(ctx,ctx.selected??ctx.data.history[0]):dashboard(ctx)
     root.replaceChildren()
     if(!playing) root.append(navigation(ctx,page))
-    root.append(el('main',page==='climb'?'game':'container',content))
-    document.title=(page==='report'?t('result'):['cv','jobs','settings','saved','climb','history'].includes(page)?t(page):t('dashboard'))+' · '+t('brand')
+    root.append(el('main',page==='climb'?'game':auth?'container account-page':'container',content))
+    document.title=(page==='report'?t('result'):auth || ['cv','jobs','settings','saved','climb','history'].includes(page)?t(page):t('dashboard'))+' · '+t('brand')
     window.scrollTo(0,0)
     landscape?.start()
     ctx.tick?.()

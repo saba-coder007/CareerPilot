@@ -114,7 +114,7 @@ export function dashboard(ctx) {
     el('strong','big',best+' / '+summary({results:[]}).max),el('small','',t('daily')+' · '+meters(best*cfg.meters)))
   const last=state.history.at(0)
   if(last) recent.append(button(last.day+' · '+t(last.mode)+' · '+summary(last).score+'/'+summary(last).max,()=>ctx.report(last),'link'))
-  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',t('hello')),el('p','',t('subtitle'))),
+  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',t(ctx.previewUser?'hello':'guestHello')),el('p','',t('subtitle'))),
     el('time','row',icon('calendar'),date)),
     el('div','grid',hero,streak,jobs(ctx,'dashboard'),el('div','stack',scoreCard(ctx),recent)))
 }
