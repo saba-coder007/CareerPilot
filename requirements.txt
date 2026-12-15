@@ -3,3 +3,5 @@ python-docx==1.2.0
 fastapi==0.168.1
 uvicorn==0.57.0
 python-multipart==0.0.34
+google-auth==2.63.7
+requests==2.34.2

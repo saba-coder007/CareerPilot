@@ -26,14 +26,19 @@ from app.cv.skills import SKILLS
 from app.jobs.roles import ROLES_BY_KEY
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_MODEL = "gemini-3.8-flash"
-BACKUP_MODEL = "gemini-3.5-flash"  # tried when the main model is busy
+# Flash-Lite with "minimal" thinking answers several times faster than Flash, and a CV
+# review does not need deep reasoning. Set GEMINI_MODEL in .env to try another model.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+BACKUP_MODEL = "gemini-3.8-flash"  # tried when the main model is busy or missing
+# Models that accept thinkingLevel "minimal" (ai.google.dev/gemini-api/docs/thinking, 2026-11).
+MINIMAL_THINKING = ("flash-lite", "gemini-3.6-flash", "gemini-3-flash")
 RETRY_WAIT_SECONDS = 2
 DEFAULT_CALL_LIMIT = 10  # AI calls per server run, to protect the free quota
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 MAX_CV_CHARS = 12_000  # about 5 pages; longer text is cut before it is sent
 TIMEOUT_SECONDS = 90
-MAX_ITEMS = 6
+MAX_ITEMS = 4  # fewer, sharper points: shorter answer, faster review
+MAX_SKILLS = 15
 MAX_ITEM_CHARS = 300
 MAX_OUTPUT_TOKENS = 4096
 
@@ -52,6 +57,10 @@ class ServerBusy(AIUnavailable):
     """Gemini had a server problem (500/503...). Worth trying again or another model."""
 
 
+class ModelMissing(AIUnavailable):
+    """This key cannot use the model (404). Try the backup model."""
+
+
 @dataclass
 class Fix:
     problem: str
@@ -67,6 +76,8 @@ class Review:
     skills: list[str]  # keys from app.cv.skills.SKILLS, used for the roadmap
     roles: list[str]  # keys from app.jobs.roles.ROLES, best first
     redacted: int = 0  # personal details removed before sending
+    model: str = ""  # which Gemini model answered
+    seconds: float = 0.0  # how long Gemini took
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -91,7 +102,7 @@ REVIEW_SCHEMA = {
             },
             "maxItems": MAX_ITEMS,
         },
-        "skills": {"type": "array", "items": {"type": "string"}, "maxItems": 25},
+        "skills": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_SKILLS},
         "roles": {
             "type": "array",
             "items": {"type": "string", "enum": list(ROLES_BY_KEY)},
@@ -112,7 +123,7 @@ def build_messages(cv_text: str, lang: str) -> tuple[str, str]:
         f"Write every text field in {language}. Keep technology names in English.\n"
         "Rules:\n"
         "- score: 0-100 for how ready the CV is to send to employers.\n"
-        "- summary: 2-3 sentences about the CV as a whole.\n"
+        "- summary: 2 short sentences about the CV as a whole.\n"
         "- Keep every text short: one sentence per point.\n"
         f"- strengths: up to {MAX_ITEMS} short points that are really in the CV.\n"
         f"- fixes: up to {MAX_ITEMS} most important problems, each with a concrete suggestion. "
@@ -136,7 +147,10 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
     _use_one_call()
     safe = redact(cv_text)
     system, user = build_messages(safe.text, lang)
-    answer = _ask_with_retries(post or _post, system, user, key)
+    started = time.monotonic()
+    model, answer = _ask_with_retries(post or _post, system, user, key)
+    seconds = round(time.monotonic() - started, 1)
+    print(f"[CareerPilot] AI review by {model} in {seconds} s", file=sys.stderr)
     try:
         parts = answer["candidates"][0]["content"]["parts"]
         text = "".join(part.get("text", "") for part in parts)
@@ -145,24 +159,35 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
         raise AIUnavailable("The AI answer could not be read. Try again.") from exc
     review = clean_review(content)
     review.redacted = safe.removed
+    review.model = model
+    review.seconds = seconds
     return review
 
 
-def _ask_with_retries(send, system: str, user: str, key: str) -> dict:
-    """Try the main model twice, then the backup model, when Gemini is busy."""
+def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict]:
+    """Try the main model twice, then the backup model, when Gemini is busy.
+    Returns (model that answered, answer)."""
     models = [model_name()]
     if BACKUP_MODEL not in models:
         models.append(BACKUP_MODEL)
     attempts = [(model, attempt) for model in models for attempt in (1, 2)]
+    skip = set()
     for number, (model, _) in enumerate(attempts, start=1):
+        if model in skip:
+            continue
         url = f"{API_ROOT}/{model}:generateContent"
         try:
             try:
                 config = {**JSON_CONFIG, **thinking_config(model)}
-                return send(url, _payload(system, user, config), key)
+                return model, send(url, _payload(system, user, config), key)
             except BadRequest:
                 # Older field names for the same JSON schema feature.
-                return send(url, _payload(system, user, LEGACY_JSON_CONFIG), key)
+                return model, send(url, _payload(system, user, LEGACY_JSON_CONFIG), key)
+        except ModelMissing:
+            if model == models[-1]:
+                raise
+            skip.add(model)
+            continue
         except ServerBusy:
             if number == len(attempts):
                 raise
@@ -176,9 +201,12 @@ LEGACY_JSON_CONFIG = {"responseMimeType": "application/json", "responseJsonSchem
 
 def thinking_config(model: str | None = None) -> dict:
     """Gemini 3 models "think" before answering. A CV review does not need much of that,
-    and the default thinking made free-tier answers slower than our timeout."""
-    if (model or model_name()).startswith("gemini-3"):
-        return {"thinkingConfig": {"thinkingLevel": "low"}}
+    and thinking is the slowest part of the answer, so we ask for the least each model allows."""
+    model = model or model_name()
+    if not model.startswith("gemini-3"):
+        return {}
+    level = "minimal" if any(name in model for name in MINIMAL_THINKING) else "low"
+    return {"thinkingConfig": {"thinkingLevel": level}}
     return {}
 
 
@@ -302,11 +330,13 @@ def _post(url: str, payload: dict, key: str) -> dict:
             if "API_KEY" in status + detail:
                 raise AIUnavailable("The Gemini API key is not valid.") from None
             raise BadRequest("Gemini did not accept the request. Try again later.") from None
+        if exc.code == 404:
+            model = url.rsplit("/", 1)[-1].split(":")[0]
+            raise ModelMissing(f"The Gemini model {model} was not found. Check GEMINI_MODEL.") from None
         if exc.code >= 500:
             raise ServerBusy("Gemini is busy right now. Try again in a minute.") from None
         messages = {
             403: "The Gemini API key is not valid or not allowed.",
-            404: f"The Gemini model {model_name()} was not found. Check GEMINI_MODEL.",
             429: "The free Gemini limit is used up for now. Wait a minute and try again.",
         }
         message = messages.get(exc.code, "Gemini returned an error. Try again later.")

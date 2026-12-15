@@ -176,3 +176,5 @@ dialog p { margin-bottom:20px }
 .road-bar { height:12px; border-radius:99px; background:var(--edge); overflow:hidden }
 .road-bar span { --done:0; display:block; height:100%; width:calc(var(--done) * 100%); background:var(--accent) }
 .learn-link { color:var(--accent); font-weight:600 }
+.google-slot { min-height:44px; display:flex; align-items:center }
+.account-list .synced { color:var(--success); margin-top:6px }

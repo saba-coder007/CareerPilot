@@ -24,6 +24,14 @@ CareerPilot is built to keep your data on your side.
   Only upload CVs you are comfortable sharing in that way.
 - CareerPilot does not save the CV, the text or the AI answer.
 
+## Google sign-in and saved progress
+
+- Signing in is optional. It uses Google's own "Sign in with Google" button; CareerPilot never sees your password.
+- From Google, CareerPilot keeps only your Google account id, email and first name.
+- Saved per account: practice streaks, climb history and settings, in a SQLite file on the computer that runs
+  CareerPilot (`data/careerpilot.db`, ignored by git). CVs, CV text and AI reviews are never saved.
+- "Delete my data" in Settings deletes the account and its saved progress, and signs you out.
+
 ## Sample data
 
 All sample CVs and job texts in this repository are fictional.
