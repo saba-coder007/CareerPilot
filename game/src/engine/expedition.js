@@ -1,6 +1,6 @@
 import cfg from '../config/theme.json' with {type:'json'}
 import { dayKey, remaining } from './daily.js'
-import { match } from './match.js'
+import { resolveAnswer, misconception } from './match.js'
 import { normalize } from './normalize.js'
 import { totals } from './scoring.js'
 import { phase } from './timer.js'
@@ -46,15 +46,7 @@ export function loadPack(pack,id) {
   })
 }
 
-export function resolveAnswer(input,answers) {
-  const close = []
-  for (const answer of answers) {
-    const kind=match(input,{answer:answer.text,aliases:answer.aliases})
-    if (kind==='exact') return {kind,answer}
-    if (kind==='suggest') close.push(answer)
-  }
-  return close.length===1 ? {kind:'suggest',answer:close[0]} : {kind:'miss'}
-}
+export { resolveAnswer }
 
 // A stable shuffle makes the day's route identical after a reload.
 export function route(bank,seed,seen={}) {
@@ -109,9 +101,11 @@ export function submit(run,bank,input,now,confirmation) {
   if (r.phase!=='answer' || run.results.length!==r.results.length) return {run:r,kind:'late'}
   if (input===null) return {run:record(r,now,null,'skip'),kind:'skip'}
   const q=bank.find(item=>item.id===r.ids[r.results.length])
-  const {kind,answer}=resolveAnswer(input,q.answers)
-  if(kind==='miss') return {run:{...r,misses:r.misses+1},kind}
-  if(kind==='suggest' && answer.text!==confirmation) return {run:r,kind,answer}
+  const {kind,answer,spelling}=resolveAnswer(input,q.answers)
+  if(kind==='miss' || (kind==='suggest' && misconception(input,q)!==null)) {
+    return {run:{...r,misses:r.misses+1},kind:'miss'}
+  }
+  if(kind==='suggest' && spelling!==confirmation) return {run:r,kind,answer,spelling}
   return {run:record(r,now,answer,'hit'),kind:'hit'}
 }
 export function finish(state,run) {

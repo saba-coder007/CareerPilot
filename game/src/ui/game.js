@@ -53,9 +53,9 @@ function play(ctx) {
     dialog.showModal()
   })
   box.append(hud,el('div','row utility',ctx.volume(),leave),card,dock)
-  ctx.escape=()=>{if(!box.querySelector('dialog')) leave.click()}
-  let token='',lastWarning=0,ring,field,confirmText,confirmValue,waiting=false,delayScore=false
+  let token='',lastWarning=0,ring,waiting=false,delayScore=false
   function show(r,q,row) {
+    ctx.escape=()=>leave.click()
     const phase=r.phase,asking=phase==='answer',moving=phase==='climb'
     const current=r.results.length+Number(!row)
     round.textContent=t('round',{n:current,max:cfg.rounds})
@@ -64,10 +64,10 @@ function play(ctx) {
     card.replaceChildren(type,headline)
     card.className='prompt panel '+phase
     status.textContent=''
+    status.className='status'
     dock.replaceChildren()
     ring=null
     lastWarning=0
-    confirmValue=null
     if(!row) {
       ring=el('strong','timer')
       if(!asking) {
@@ -75,7 +75,7 @@ function play(ctx) {
         dock.append(el('span','ready',t('ready')))
         ctx.say(q.prompt)
       } else {
-        field=el('input','entry')
+        const field=el('input','entry')
         field.placeholder=t('type')
         field.setAttribute('aria-label',t('type'))
         field.autocomplete='off'
@@ -85,44 +85,69 @@ function play(ctx) {
         const send=el('button','primary',t('submit'))
         const skip=button(t('skip'),()=>respond(null),'skip')
         const form=el('form','answer-form',ring,field,send,skip)
-        field.oninput=()=>{
-          confirmValue=null
+        let pending=null
+        function clearSuggestion() {
+          if(status.textContent) ctx.say('')
+          pending=null
           status.textContent=''
+          status.className='status'
           send.textContent=t('submit')
+          send.removeAttribute('aria-label')
+        }
+        function edit() {
+          clearSuggestion()
+          field.focus()
+          field.select()
+        }
+        field.oninput=clearSuggestion
+        form.onkeydown=e=>{
+          if(e.key==='Enter' && (e.repeat || e.isComposing)) e.preventDefault()
         }
         form.onsubmit=e=>{
           e.preventDefault()
           if(field.value.trim()) respond(field.value.trim())
         }
+        ctx.escape=()=>{
+          if(pending) edit()
+          else leave.click()
+        }
         dock.append(status,form)
         queueMicrotask(()=>field.focus({preventScroll:true}))
         function respond(value) {
           if(waiting) return
+          const confirmation=pending?.guess===value ? pending.spelling : null
           waiting=true
           ctx.audio.play('submit')
           let outcome
           ctx.change(data=>{
             const live=data.run
             if(live?.start!==r.start || live.until!==r.until || live.phase!=='answer') return data
-            outcome=submit(live,ctx.all,value,Date.now(),confirmValue===value?confirmText:null)
+            outcome=submit(live,ctx.all,value,Date.now(),confirmation)
             return {...data,run:outcome.run}
           },()=>{
             waiting=false
+            if(!ctx.current(box)) return
             if(outcome?.kind==='miss') {
               ctx.audio.play('reject')
               card.classList.remove('shake')
               void card.offsetWidth
               card.classList.add('shake')
-              status.textContent=t('miss')
-              field.select()
-            } else if(outcome?.kind==='suggest') {
-              confirmText=outcome.answer.text
-              confirmValue=value
-              status.textContent=t('suggest',{term:confirmText})
-              send.textContent=t('confirm')
+              if(field.value.trim()===value) {
+                clearSuggestion()
+                status.textContent=t('miss')
+                field.select()
+                ctx.say(status.textContent)
+              }
+            } else if(outcome?.kind==='suggest' && field.value.trim()===value) {
+              pending={guess:value,spelling:outcome.spelling}
+              const message=t('suggest',{term:pending.spelling})
+              status.className='status correction'
+              status.replaceChildren(el('span','',message),button(t('editAnswer'),edit,'link'))
+              send.replaceChildren(icon('tick'),t('confirm'))
+              send.setAttribute('aria-label',t('confirm')+' '+pending.spelling)
+              ctx.say(message)
               field.focus()
             }
-            if(status.textContent) ctx.say(status.textContent)
             update()
           })
         }
@@ -131,7 +156,7 @@ function play(ctx) {
       delayScore=row.tier==='peak'
       if(row.tier) ctx.audio.play(row.tier)
       else ctx.audio.play('reject')
-      const message=row.tier?t('climbing'):t(row.status==='skip'?'skipLabel':'timeout')
+      const message=row.tier?row.text+' · '+t('climbing'):t(row.status==='skip'?'skipLabel':'timeout')
       card.replaceChildren(el('h1','',message))
       ctx.say(message)
     } else {

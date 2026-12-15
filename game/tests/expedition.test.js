@@ -57,6 +57,48 @@ test('best match across answers, including aliases and ambiguous typos',()=>{
   assert.equal(resolveAnswer('frozzzz',a).kind,'miss')
   assert.equal(resolveAnswer('grape',['grapev','graper'].map(text=>({text,aliases:[]}))).kind,'miss')
 })
+test('spelling suggestions show the nearest accepted spelling, including aliases',()=>{
+  for(const [index,guess,spelling] of [
+    [0,'lsit','list'],[0,'lst','list'],[0,'dictt','dict'],[0,'ste','set'],
+    [0,'dictionry','dictionary'],[0,'froznest','frozenset'],
+    [1,'ordr by','ORDER BY'],[2,'git branch --lsit','git branch --list'],
+    [4,'standrd deviaton','standard deviation'],[6,'COUT','COUNT']
+  ]) {
+    const result=resolveAnswer(guess,bank[index].answers)
+    assert.equal(result.kind,'suggest',guess)
+    assert.equal(result.spelling,spelling,guess)
+  }
+  const choices=(...words)=>words.map(text=>({text,aliases:[]}))
+  assert.equal(resolveAnswer('ცვლდი',choices('ცვლადი')).spelling,'ცვლადი')
+  assert.equal(resolveAnswer('teat',choices('test','team')).kind,'miss')
+  assert.equal(resolveAnswer('test',choices('text','test')).kind,'exact')
+  assert.equal(resolveAnswer('devloper',choices('developers','developer')).spelling,'developer')
+  for(const [input,word] of [['GET','SET'],['MIN','MAX'],['200','201'],['C++','C#'],
+    ['ipv4','ipv6'],['git branch -list','git branch --list'],['ab','abc'],['xxxx','list']]) {
+    assert.equal(resolveAnswer(input,choices(word)).kind,'miss',input)
+  }
+})
+test('a known wrong drill answer cannot be confirmed as a spelling fix',()=>{
+  const q={id:'sample',answers:[{text:'stack',aliases:[],tier:'valley'}],mistakes:[{guess:'stock'}]}
+  const r=tick({...run,mode:'drill',ids:[q.id]},seed+3000)
+  assert.equal(submit(r,[q],'stock',r.until-500,'stack').kind,'miss')
+  assert.equal(submit(r,[q],'stcak',r.until-500).spelling,'stack')
+})
+test('confirming an alias records the canonical answer exactly once within the original deadline',()=>{
+  const r=tick({...run,ids:bank.map(q=>q.id)},seed+3000)
+  const typo='dictionry'
+  const prompt=submit(r,bank,typo,r.until-500)
+  assert.equal(prompt.spelling,'dictionary')
+  assert.deepEqual(prompt.run,r)
+  assert.equal(submit(r,bank,typo,r.until-200,'list').kind,'suggest')
+  const hit=submit(r,bank,typo,r.until-100,prompt.spelling)
+  assert.deepEqual(hit,submit(r,bank,'dict',r.until-100))
+  assert.equal(hit.run.results[0].text,'dict')
+  assert.equal(hit.run.results[0].misses,0)
+  assert.equal(submit(hit.run,bank,typo,r.until-50,prompt.spelling).run.results.length,1)
+  assert.equal(submit(r,bank,typo,r.until,prompt.spelling).run.results[0].status,'timeout')
+  assert.equal(submit(r,bank,'lsit',r.until-100,prompt.spelling).kind,'suggest')
+})
 test('same Tbilisi day, same daily order. Practice can use another seed',()=>{
   assert.deepEqual(route(bank,'2026-12-15'),run.ids)
   assert.notDeepEqual(run.ids,startRun(bank,'daily',seed+86400000).ids)
