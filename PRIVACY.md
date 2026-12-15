@@ -10,16 +10,19 @@ CareerPilot is built to keep your data on your side.
 
 ## Local mode (on your own computer)
 
-- CVs and pasted job descriptions are processed in memory and discarded when the session ends.
+- CVs are processed in memory and discarded after the review. Only the redacted text goes to Gemini (see below).
 - Nothing is logged or saved to disk by CareerPilot.
 - Job search buttons open the job sites directly. CareerPilot does not fetch or store their pages.
 
-## AI features (later phases)
+## AI CV review (Google Gemini)
 
-If you add your own Google Gemini API key, some text is sent to Google.
-On the free tier, Google may use this text to improve its products and human reviewers may read it.
-Google's terms ask you not to send personal information, so CareerPilot removes contact details before sending,
-and you should not use AI features with information you are not comfortable sharing.
+- The CV review uses the Gemini API with the developer's own free API key, stored only in a local `.env` file.
+- Before anything is sent, CareerPilot removes the name line, emails, phone numbers, links, personal ID numbers,
+  full dates and address/birth/nationality lines (`app/ai/redact.py`). The removal is automatic and can miss things.
+- On the free tier, Google may use the sent text to improve its products and human reviewers may read it.
+  Google's terms say not to send personal information and require users to be 18 or older.
+  Only upload CVs you are comfortable sharing in that way.
+- CareerPilot does not save the CV, the text or the AI answer.
 
 ## Sample data
 

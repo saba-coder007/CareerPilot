@@ -10,9 +10,30 @@ Helps CS/AI juniors in Georgia (especially Tbilisi) get noticed and prepare for 
 - **Find jobs** lets you search, filter and save sample roles in Georgia.
 - **Interview Climb** includes a seven-round daily challenge, practice and short-answer drills.
 
-## Streamlit app
+## CareerPilot app (backend + web UI)
 
-The existing Streamlit app supports PDF and DOCX uploads, job search links and learning roadmaps. Run it separately with `python -m pip install -r requirements.txt` and `python -m streamlit run app/main.py`.
+- **Backend:** FastAPI in `app/api/server.py`. It reads PDF/DOCX CVs in memory, asks Google Gemini for a review, and serves job search links and learning roadmaps.
+- **Web UI:** plain HTML/CSS/JS in `app/web/`, served by the backend. English and Georgian.
+- **AI review:** `app/ai/review.py`. Before the CV is sent, `app/ai/redact.py` removes the name, email, phone, links, ID, birth date and address lines. See [PRIVACY.md](PRIVACY.md).
+
+### Gemini API key (free)
+
+1. Create a key in [Google AI Studio](https://aistudio.google.com/apikey) (18+ only).
+2. Copy `.env.example` to `.env` in the repo root and put the key there. `.env` is ignored by git: never commit a key.
+
+## Run everything locally (app + game)
+
+One command starts the backend + web UI and the Interview Climb game on your own computer and opens the app in the browser. The app's "Play Interview Climb" button opens the game. Both servers listen only on `127.0.0.1`. Press Ctrl+C to stop them.
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/run_local.py
+```
+
+- CareerPilot app: http://localhost:8501/
+- Game: http://localhost:8000/game/
+
+For demos use the fictional CV in [docs/demo](docs/demo/), never a real one.
 
 ## Start the static dashboard
 

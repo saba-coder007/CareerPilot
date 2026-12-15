@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CareerPilot</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🧭</span>
+      <span class="name">CareerPilot</span>
+    </div>
+    <nav class="top-actions">
+      <a id="game-link" class="btn ghost" href="http://localhost:8000/game/" target="_blank" rel="noopener noreferrer" data-i18n="game"></a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ka">ქარ</button>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1 data-i18n="hero_title"></h1>
+    <p data-i18n="hero_text"></p>
+  </section>
+
+  <main>
+    <section class="card" id="cv-card">
+      <h2><span class="step">1</span><span data-i18n="cv_title"></span></h2>
+      <p class="muted" data-i18n="cv_hint"></p>
+      <div id="key-warning" class="notice warn" hidden data-i18n="no_key"></div>
+      <label id="drop" class="drop">
+        <input id="cv-file" type="file" accept=".pdf,.docx">
+        <span class="drop-icon" aria-hidden="true">📄</span>
+        <span id="drop-text" data-i18n="drop"></span>
+      </label>
+      <p class="privacy" data-i18n="privacy"></p>
+      <button id="analyze" class="btn primary" type="button" disabled data-i18n="analyze"></button>
+      <div id="loading" class="loading" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span data-i18n="loading"></span>
+      </div>
+      <div id="cv-error" class="notice error" hidden></div>
+
+      <div id="result" hidden>
+        <div class="score-row">
+          <div id="score-ring" class="ring"><span id="score-value">0</span></div>
+          <div>
+            <h3 data-i18n="score"></h3>
+            <p id="summary"></p>
+            <p id="redacted" class="muted small"></p>
+            <p id="lang-note" class="muted small" hidden>
+              <span data-i18n="other_lang"></span>
+              <button id="reanalyze" type="button" class="link-btn" data-i18n="reanalyze"></button>
+            </p>
+          </div>
+        </div>
+        <div id="empty-pages" class="notice warn" hidden></div>
+        <div class="columns">
+          <div>
+            <h3>✅ <span data-i18n="strengths"></span></h3>
+            <ul id="strengths" class="list"></ul>
+          </div>
+          <div>
+            <h3>🛠️ <span data-i18n="fixes"></span></h3>
+            <ol id="fixes" class="fixes"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">2</span><span data-i18n="jobs_title"></span></h2>
+      <p class="muted" data-i18n="jobs_hint"></p>
+      <label class="field">
+        <span data-i18n="role"></span>
+        <select id="role"></select>
+      </label>
+      <div id="job-links" class="job-links"></div>
+      <p class="muted small" data-i18n="not_affiliated"></p>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">3</span><span data-i18n="road_title"></span></h2>
+      <p class="muted" data-i18n="road_hint"></p>
+      <div id="roadmap"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span data-i18n="footer"></span>
+  </footer>
+</body>
+</html>
