@@ -83,3 +83,25 @@ def test_long_sentence_is_not_a_heading():
 def test_linkedin_word_counts_as_link():
     contact = score_cv("me@example.com\n+995 555 12 34 56\nLinkedIn").checks[1]
     assert contact.points == 6
+
+
+def test_more_number_formats_count_as_achievements():
+    text = (
+        "Built a platform for over 10,000 users\n"
+        "Improved load time ~40 %\n"
+        "Produced videos with millions of views\n"
+        "Optimized queries 3x faster"
+    )
+    achievements = next(c for c in score_cv(text).checks if c.name == "Measured achievements")
+    assert achievements.points == 20
+
+
+def test_plural_and_new_skills():
+    found = find_skills("rest apis, pl/sql, next.js, redis, ci/cd")
+    for skill in ("rest api", "pl/sql", "next.js", "redis", "ci/cd"):
+        assert skill in found
+
+
+def test_student_experience_tip():
+    tip = score_cv("Education\nSkills\nProjects").checks[0].tip
+    assert "Internships" in tip

@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from app.cv.parse import CVParseError, extract_text
+from app.cv.parse import CVParseError, parse_cv
 from app.cv.score import score_cv
 
 st.set_page_config(page_title="CareerPilot", page_icon="🧭")
@@ -18,10 +18,19 @@ uploaded = st.file_uploader("Upload your CV (PDF or DOCX, max 5 MB)", type=["pdf
 
 if uploaded is not None:
     try:
-        text = extract_text(uploaded.name, uploaded.getvalue())
+        parsed = parse_cv(uploaded.name, uploaded.getvalue())
     except CVParseError as error:
         st.error(str(error))
         st.stop()
+
+    text = parsed.text
+    if parsed.empty_pages:
+        pages = ", ".join(str(number) for number in parsed.empty_pages)
+        st.warning(
+            f"Page(s) {pages} of {parsed.pages} have no readable text. They are probably images "
+            "or 'printed' from a browser. Application systems cannot read them either. "
+            "Export the CV again from Word or Google Docs."
+        )
 
     report = score_cv(text)
     if report.too_little_text:

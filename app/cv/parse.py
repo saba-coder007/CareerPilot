@@ -5,6 +5,7 @@ and the text is never stored or logged here.
 """
 
 import zipfile
+from dataclasses import dataclass, field
 from io import BytesIO
 
 from docx import Document
@@ -21,8 +22,23 @@ class CVParseError(ValueError):
     """The file cannot be accepted or read. The message is safe to show to the user."""
 
 
+@dataclass
+class ParsedCV:
+    text: str
+    pages: int = 1
+    empty_pages: list[int] = field(default_factory=list)  # 1-based PDF page numbers without text
+
+
 def extract_text(filename: str, data: bytes) -> str:
     """Return the CV's text with clean lines, or raise CVParseError."""
+    return parse_cv(filename, data).text
+
+
+def parse_cv(filename: str, data: bytes) -> ParsedCV:
+    """Like extract_text, but also reports PDF pages that had no readable text.
+
+    A page without text is usually an image or text drawn as shapes (e.g. "Print to PDF" in a browser).
+    """
     if not data:
         raise CVParseError("The file is empty.")
     if len(data) > MAX_BYTES:
@@ -32,28 +48,32 @@ def extract_text(filename: str, data: bytes) -> str:
     if name.endswith(".pdf"):
         if not data.startswith(PDF_MAGIC):
             raise CVParseError("This file is not a real PDF.")
-        text = _pdf_text(data)
+        page_texts = [_clean(page) for page in _pdf_pages(data)]
+        empty = [number for number, page in enumerate(page_texts, start=1) if not page]
+        result = ParsedCV("\n".join(page for page in page_texts if page), len(page_texts), empty)
     elif name.endswith(".docx"):
         if not data.startswith(ZIP_MAGIC):
             raise CVParseError("This file is not a real DOCX.")
-        text = _docx_text(data)
+        result = ParsedCV(_clean(_docx_text(data)))
     else:
         raise CVParseError("Only PDF and DOCX files are supported.")
 
-    text = _clean(text)
-    if not text:
-        raise CVParseError("No text found. Scanned PDFs (images) are not supported.")
-    return text
+    if not result.text:
+        raise CVParseError(
+            "No text found. The file is probably saved as images. "
+            "Export it again from Word or Google Docs."
+        )
+    return result
 
 
-def _pdf_text(data: bytes) -> str:
+def _pdf_pages(data: bytes) -> list[str]:
     try:
         reader = PdfReader(BytesIO(data))
         if reader.is_encrypted:
             raise CVParseError("Password-protected PDFs are not supported.")
         if len(reader.pages) > MAX_PDF_PAGES:
             raise CVParseError(f"The PDF has more than {MAX_PDF_PAGES} pages.")
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        return [page.extract_text() or "" for page in reader.pages]
     except CVParseError:
         raise
     except Exception as exc:

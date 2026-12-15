@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 from docx import Document
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
-from app.cv.parse import MAX_BYTES, CVParseError, extract_text
+from app.cv.parse import MAX_BYTES, CVParseError, extract_text, parse_cv
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -91,3 +91,16 @@ def test_docx_zip_bomb_is_rejected():
         archive.writestr("word/document.xml", b"0" * (31 * 1024 * 1024))
     with pytest.raises(CVParseError, match="too large when unpacked"):
         extract_text("cv.docx", buffer.getvalue())
+
+
+def test_pages_without_text_are_reported():
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    for page in PdfReader(FIXTURES / "sample_cv.pdf").pages:
+        writer.add_page(page)
+    buffer = BytesIO()
+    writer.write(buffer)
+    parsed = parse_cv("cv.pdf", buffer.getvalue())
+    assert parsed.pages == 2
+    assert parsed.empty_pages == [1]
+    assert "Data Analyst" in parsed.text
