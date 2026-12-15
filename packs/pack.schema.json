@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/saba-coder007/CareerPilot/packs/pack.schema.json",
+  "title": "Interview Climb question pack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "track", "language", "reviewed", "author", "rounds"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "track": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "language": { "enum": ["en", "ka"] },
+    "reviewed": { "type": "boolean" },
+    "author": { "$ref": "#/$defs/person" },
+    "reviewer": { "$ref": "#/$defs/person" },
+    "rounds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/round" }
+    }
+  },
+  "if": { "properties": { "reviewed": { "const": true } } },
+  "then": { "required": ["reviewer"] },
+  "$defs": {
+    "person": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "tier": { "enum": ["valley", "foothill", "ridge", "summit", "peak"] },
+    "round": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt", "answers"],
+      "properties": {
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "answers": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/answer" }
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "tier", "aliases", "note"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tier": { "$ref": "#/$defs/tier" },
+        "aliases": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+        },
+        "note": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    }
+  }
+}

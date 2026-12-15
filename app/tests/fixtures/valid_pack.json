@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "test-overfitting",
+  "title": "Test pack",
+  "track": "ml-engineer",
+  "language": "en",
+  "reviewed": false,
+  "author": "dev-a",
+  "rounds": [
+    {
+      "prompt": "Name a way to reduce overfitting",
+      "answers": [
+        { "text": "More data", "tier": "valley", "aliases": ["more training data"], "note": "Often the most effective fix, but not always available." },
+        { "text": "Regularization", "tier": "valley", "aliases": [], "note": "Penalizes model complexity." },
+        { "text": "Dropout", "tier": "foothill", "aliases": [], "note": "Randomly disables units during training." },
+        { "text": "Data augmentation", "tier": "foothill", "aliases": [], "note": "Creates modified copies of training examples." },
+        { "text": "Early stopping", "tier": "ridge", "aliases": [], "note": "Stop when validation loss stops improving." },
+        { "text": "Weight decay", "tier": "ridge", "aliases": ["L2 regularization"], "note": "Shrinks weights toward zero each step." },
+        { "text": "Label smoothing", "tier": "summit", "aliases": [], "note": "Softens one-hot targets to reduce over-confidence." },
+        { "text": "Mixup", "tier": "peak", "aliases": [], "note": "Trains on blended pairs of examples." }
+      ]
+    }
+  ]
+}
