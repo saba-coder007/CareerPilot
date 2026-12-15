@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- CareerPilot additions ----
+# Node (game tests only, no runtime deps)
+node_modules/
+npm-debug.log*
+
+# Secrets: only .env.example is committed
+.env.*
+!.env.example
+
+# Generated output
+output/
+app/static/game/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
