@@ -42,6 +42,18 @@ TEXTS = {
             "We use short search words in English and Georgian, so you see as many ads "
             "as possible."
         ),
+        # learning roadmap
+        "road.header": "Learning roadmap",
+        "road.caption": (
+            "Free official learning pages, in the order we suggest. The links open other "
+            "websites; CareerPilot is not affiliated with them and sends them none of your data."
+        ),
+        "road.pick_role": "Choose a role above to see what to learn for it.",
+        "road.no_cv": "Upload your CV above and we will mark the skills you already have.",
+        "road.progress": "{role}: your CV shows {have} of {total} key skills",
+        "road.have": "Already in your CV",
+        "road.next": "Learn next",
+        "road.done": "Your CV already shows every key skill for this role. 🎉",
         # score: check names
         "check.sections": "Sections",
         "check.contact": "Contact",
@@ -151,6 +163,19 @@ TEXTS = {
             "ვიყენებთ მოკლე საძიებო სიტყვებს ინგლისურად და ქართულად, "
             "რომ რაც შეიძლება მეტი განცხადება ნახო."
         ),
+        # learning roadmap
+        "road.header": "სასწავლო გეგმა",
+        "road.caption": (
+            "უფასო ოფიციალური სასწავლო გვერდები, ჩვენ მიერ შემოთავაზებული თანმიმდევრობით. "
+            "ლინკები სხვა საიტებს ხსნის; CareerPilot მათთან დაკავშირებული არ არის და შენს "
+            "მონაცემებს არ უგზავნის."
+        ),
+        "road.pick_role": "აირჩიე როლი ზემოთ და ნახავ, რა უნდა ისწავლო.",
+        "road.no_cv": "ატვირთე CV ზემოთ და მოვნიშნავთ, რომელი უნარები უკვე გაქვს.",
+        "road.progress": "{role}: შენს CV-ში ჩანს {have} / {total} მთავარი უნარი",
+        "road.have": "უკვე გაქვს CV-ში",
+        "road.next": "შემდეგ ისწავლე",
+        "road.done": "შენს CV-ში ამ როლის ყველა მთავარი უნარი ჩანს. 🎉",
         # score: check names
         "check.sections": "სექციები",
         "check.contact": "კონტაქტი",

@@ -19,14 +19,14 @@ def test_app_starts_in_english():
     app = run_app()
     assert not app.exception
     assert app.title[0].value == "CareerPilot"
-    assert [header.value for header in app.header] == ["CV Analyzer", "Find jobs"]
+    assert [header.value for header in app.header] == ["CV Analyzer", "Find jobs", "Learning roadmap"]
 
 
 def test_language_switch_to_georgian():
     app = run_app()
     app.radio[0].set_value("ka").run()
     assert not app.exception
-    assert [header.value for header in app.header] == ["CV-ის ანალიზი", "ვაკანსიების ძებნა"]
+    assert [header.value for header in app.header] == ["CV-ის ანალიზი", "ვაკანსიების ძებნა", "სასწავლო გეგმა"]
 
 
 def test_custom_search_shows_hint_then_buttons():
@@ -57,6 +57,20 @@ def test_switching_language_keeps_choices():
     app.text_input[0].input("python").run()
     app.radio[0].set_value("en").run()
     assert app.text_input[0].value == "python"
+
+
+def test_roadmap_asks_for_a_role_first():
+    app = run_app()
+    assert any(info.value.startswith("Choose a role above") for info in app.info)
+
+
+def test_roadmap_lists_free_official_links_for_the_role():
+    app = run_app()
+    app.selectbox[0].set_value("data_analyst").run()
+    assert not app.exception
+    text = " ".join(block.value for block in app.markdown)
+    assert "https://support.microsoft.com/en-us/excel" in text
+    assert "https://docs.python.org/3/tutorial/" in text
 
 
 def test_escape_markdown_keeps_cv_text_literal():

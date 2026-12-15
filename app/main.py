@@ -7,6 +7,7 @@ from app.cv.score import Check, score_cv
 from app.i18n import LANGUAGES, t
 from app.jobs.links import build_job_links
 from app.jobs.roles import ROLES, ROLES_BY_KEY, suggest_roles
+from app.roadmap.plan import build_roadmap
 from app.text import escape_markdown
 
 CUSTOM = "custom"
@@ -56,8 +57,8 @@ def show_check(check: Check, lang: str) -> None:
             st.markdown(t(lang, "ui.nothing"))
 
 
-def show_job_search(skills: list[str], lang: str) -> None:
-    """Search buttons that open job sites with a role or the user's own words."""
+def show_job_search(skills: list[str], lang: str) -> str | None:
+    """Search buttons that open job sites. Return the chosen role key (None for own words)."""
     st.header(t(lang, "jobs.header"))
     st.caption(t(lang, "jobs.caption"))
 
@@ -89,12 +90,38 @@ def show_job_search(skills: list[str], lang: str) -> None:
 
     if not queries:
         st.info(t(lang, "jobs.hint"))
-        return
-
     for query in queries:
         links = build_job_links(query)
         for column, link in zip(st.columns(len(links)), links):
             column.link_button(f"{link.site}: {query}", link.url, width="stretch")
+
+    return None if choice == CUSTOM else choice
+
+
+def show_roadmap(role_key: str | None, skills: list[str], lang: str) -> None:
+    """What the chosen role needs: skills the CV shows, and free official pages for the rest."""
+    st.header(t(lang, "road.header"))
+    st.caption(t(lang, "road.caption"))
+    if role_key is None:
+        st.info(t(lang, "road.pick_role"))
+        return
+    if not skills:
+        st.info(t(lang, "road.no_cv"))
+
+    roadmap = build_roadmap(role_key, skills)
+    role = ROLES_BY_KEY[role_key].label(lang)
+    progress = t(lang, "road.progress", role=role, have=len(roadmap.have), total=roadmap.total)
+    st.progress(len(roadmap.have) / roadmap.total, text=progress)
+
+    if roadmap.have:
+        names = ", ".join(step.name for step in roadmap.have)
+        st.markdown(f"**✅ {t(lang, 'road.have')}:** {names}")
+    if not roadmap.to_learn:
+        st.success(t(lang, "road.done"))
+        return
+    st.markdown(f"**📚 {t(lang, 'road.next')}:**")
+    for number, step in enumerate(roadmap.to_learn, start=1):
+        st.markdown(f"{number}. **{step.name}**: [{step.title}]({step.url})")
 
 
 st.set_page_config(page_title="CareerPilot", page_icon="🧭")
@@ -113,4 +140,6 @@ st.caption(t(language, "ui.privacy"))
 
 found_skills = show_cv_analyzer(language)
 st.divider()
-show_job_search(found_skills, language)
+chosen_role = show_job_search(found_skills, language)
+st.divider()
+show_roadmap(chosen_role, found_skills, language)
