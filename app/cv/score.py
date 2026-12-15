@@ -11,10 +11,15 @@ SECTIONS = {
     "Skills": ("skills", "technologies", "უნარები"),
     "Projects": ("projects", "პროექტები"),
 }
+# Word beginnings, so "develop" matches developed / developing / develops.
 ACTION_VERBS = (
-    "increased", "reduced", "improved", "built", "created", "led", "saved", "grew",
-    "automated", "cut", "launched", "decreased", "achieved", "delivered", "optimized",
+    "increas", "reduc", "improv", "built", "build", "creat", "led", "lead", "saved", "grew",
+    "automat", "cut", "launch", "decreas", "achiev", "deliver", "optimi", "develop",
+    "implement", "design", "analy", "process", "deploy", "train", "manag", "migrat",
+    "integrat", "won", "rank",
 )
+VERB = re.compile(r"\b(?:" + "|".join(ACTION_VERBS) + r")\w*")
+MIN_WORDS = 120
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE = re.compile(r"\+?\d[\d\s()-]{7,}\d")
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s?%|\b(?!(?:19|20)\d\d\b)\d{2,}\b")
@@ -32,10 +37,16 @@ class Check:
 class ScoreReport:
     checks: list[Check]
     skills_found: list[str] = field(default_factory=list)
+    word_count: int = 0
 
     @property
     def total(self) -> int:
         return sum(check.points for check in self.checks)
+
+    @property
+    def too_little_text(self) -> bool:
+        """Very little readable text usually means the PDF is saved as images or shapes."""
+        return self.word_count < MIN_WORDS
 
 
 def score_cv(text: str) -> ScoreReport:
@@ -49,7 +60,7 @@ def score_cv(text: str) -> ScoreReport:
         _achievements_check(lines),
         _length_check(text),
     ]
-    return ScoreReport(checks=checks, skills_found=skills)
+    return ScoreReport(checks=checks, skills_found=skills, word_count=len(text.split()))
 
 
 def find_skills(lowered: str) -> list[str]:
@@ -63,20 +74,27 @@ def find_skills(lowered: str) -> list[str]:
 
 
 def _sections_check(lines: list[str]) -> Check:
+    headings = [line for line in lines if _looks_like_heading(line)]
     missing = [
         name
-        for name, headings in SECTIONS.items()
-        if not any(line.rstrip(":") in headings for line in lines)
+        for name, words in SECTIONS.items()
+        if not any(word in heading for heading in headings for word in words)
     ]
     points = 6 * (len(SECTIONS) - len(missing))
     tip = "All main sections found." if not missing else "Add sections: " + ", ".join(missing)
     return Check("Sections", points, 24, tip)
 
 
+def _looks_like_heading(line: str) -> bool:
+    """Short lines like 'Skills', 'WORK EXPERIENCE / PROJECTS' or 'განათლება:'."""
+    return len(line.split()) <= 6 and not line.endswith(".")
+
+
 def _contact_check(text: str) -> Check:
     has_email = bool(EMAIL.search(text))
     has_phone = bool(PHONE.search(text))
-    has_link = "linkedin.com" in text.lower() or "github.com" in text.lower()
+    # Many PDFs show only the word "LinkedIn" as a clickable link, so the word is enough.
+    has_link = "linkedin" in text.lower() or "github" in text.lower()
     points = 2 * has_email + 2 * has_phone + 2 * has_link
     tip = "Contact details look complete." if points == 6 else (
         "Add an email, a phone number and a LinkedIn or GitHub link."
@@ -97,7 +115,7 @@ def _skills_check(skills: list[str]) -> Check:
 def _achievements_check(lines: list[str]) -> Check:
     quantified = [
         line for line in lines
-        if NUMBER.search(line) and any(verb in line for verb in ACTION_VERBS)
+        if NUMBER.search(line) and VERB.search(line)
     ]
     points = min(len(quantified), 5) * 5
     tip = (
