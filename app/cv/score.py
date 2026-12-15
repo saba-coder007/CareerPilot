@@ -1,0 +1,119 @@
+"""Transparent, rule-based CV score (0-100). No AI: every point can be explained."""
+
+import re
+from dataclasses import dataclass, field
+
+from app.cv.skills import SKILLS
+
+SECTIONS = {
+    "Experience": ("experience", "work history", "employment", "გამოცდილება"),
+    "Education": ("education", "განათლება"),
+    "Skills": ("skills", "technologies", "უნარები"),
+    "Projects": ("projects", "პროექტები"),
+}
+ACTION_VERBS = (
+    "increased", "reduced", "improved", "built", "created", "led", "saved", "grew",
+    "automated", "cut", "launched", "decreased", "achieved", "delivered", "optimized",
+)
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+PHONE = re.compile(r"\+?\d[\d\s()-]{7,}\d")
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s?%|\b(?!(?:19|20)\d\d\b)\d{2,}\b")
+
+
+@dataclass
+class Check:
+    name: str
+    points: int
+    max_points: int
+    tip: str
+
+
+@dataclass
+class ScoreReport:
+    checks: list[Check]
+    skills_found: list[str] = field(default_factory=list)
+
+    @property
+    def total(self) -> int:
+        return sum(check.points for check in self.checks)
+
+
+def score_cv(text: str) -> ScoreReport:
+    lowered = text.lower()
+    lines = [line.strip().lower() for line in text.splitlines() if line.strip()]
+    skills = find_skills(lowered)
+    checks = [
+        _sections_check(lines),
+        _contact_check(text),
+        _skills_check(skills),
+        _achievements_check(lines),
+        _length_check(text),
+    ]
+    return ScoreReport(checks=checks, skills_found=skills)
+
+
+def find_skills(lowered: str) -> list[str]:
+    """Skills from SKILLS that appear as whole words (so 'java' does not match 'javascript')."""
+    found = []
+    for skill in SKILLS:
+        pattern = r"(?<![\w+#])" + re.escape(skill) + r"(?![\w+#])"
+        if re.search(pattern, lowered):
+            found.append(skill)
+    return found
+
+
+def _sections_check(lines: list[str]) -> Check:
+    missing = [
+        name
+        for name, headings in SECTIONS.items()
+        if not any(line.rstrip(":") in headings for line in lines)
+    ]
+    points = 6 * (len(SECTIONS) - len(missing))
+    tip = "All main sections found." if not missing else "Add sections: " + ", ".join(missing)
+    return Check("Sections", points, 24, tip)
+
+
+def _contact_check(text: str) -> Check:
+    has_email = bool(EMAIL.search(text))
+    has_phone = bool(PHONE.search(text))
+    has_link = "linkedin.com" in text.lower() or "github.com" in text.lower()
+    points = 2 * has_email + 2 * has_phone + 2 * has_link
+    tip = "Contact details look complete." if points == 6 else (
+        "Add an email, a phone number and a LinkedIn or GitHub link."
+    )
+    return Check("Contact", points, 6, tip)
+
+
+def _skills_check(skills: list[str]) -> Check:
+    points = min(len(skills), 5) * 5
+    tip = (
+        "Good: clear technical skills."
+        if points == 25
+        else "Name concrete tools (e.g. Python, SQL, pandas) instead of general words."
+    )
+    return Check("Technical skills", points, 25, tip)
+
+
+def _achievements_check(lines: list[str]) -> Check:
+    quantified = [
+        line for line in lines
+        if NUMBER.search(line) and any(verb in line for verb in ACTION_VERBS)
+    ]
+    points = min(len(quantified), 5) * 5
+    tip = (
+        "Strong: results are measured."
+        if points == 25
+        else "Show results with numbers, e.g. 'Reduced report time by 30%'."
+    )
+    return Check("Measured achievements", points, 25, tip)
+
+
+def _length_check(text: str) -> Check:
+    words = len(text.split())
+    if 250 <= words <= 800:
+        points, tip = 20, f"Good length ({words} words)."
+    elif 150 <= words < 250 or 800 < words <= 1200:
+        points, tip = 10, f"{words} words. Aim for 250-800 (about one page)."
+    else:
+        points, tip = 0, f"{words} words. Aim for 250-800 (about one page)."
+    return Check("Length", points, 20, tip)
