@@ -5,6 +5,6 @@ SKILLS = (
     "scikit-learn", "pytorch", "tensorflow", "keras", "statistics", "machine learning",
     "deep learning", "nlp", "computer vision", "llm", "git", "docker", "linux", "aws",
     "azure", "gcp", "spark", "airflow", "fastapi", "django", "flask", "javascript",
-    "typescript", "java", "c++", "c#", "postgresql", "mysql", "mongodb", "rest api",
-    "data visualization", "a/b testing", "etl",
+    "typescript", "html", "css", "react", "java", "c++", "c#", "postgresql", "mysql",
+    "mongodb", "rest api", "data visualization", "a/b testing", "etl",
 )

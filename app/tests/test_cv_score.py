@@ -57,3 +57,29 @@ def test_years_are_not_achievements():
     report = score_cv("Built tools in 2024\nLed a team in 2023")
     achievements = next(c for c in report.checks if c.name == "Measured achievements")
     assert achievements.points == 0
+
+
+def test_verb_forms_are_recognized():
+    report = score_cv("Developed an app with 1,200 users\nAnalyzing 50,000 records with SQL")
+    achievements = next(c for c in report.checks if c.name == "Measured achievements")
+    assert achievements.points == 10
+
+
+def test_too_little_text_is_flagged():
+    assert score_cv("Python SQL Docker").too_little_text
+    assert not score_cv("word " * 200).too_little_text
+
+
+def test_combined_and_decorated_headings():
+    report = score_cv("WORK EXPERIENCE / PROJECTS\nEducation:\nTechnical Skills")
+    assert report.checks[0].points == 24
+
+
+def test_long_sentence_is_not_a_heading():
+    tip = score_cv("I have a lot of experience with many different projects in teams.").checks[0].tip
+    assert "Experience" in tip
+
+
+def test_linkedin_word_counts_as_link():
+    contact = score_cv("me@example.com\n+995 555 12 34 56\nLinkedIn").checks[1]
+    assert contact.points == 6
