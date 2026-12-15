@@ -6,23 +6,31 @@ from dataclasses import dataclass, field
 from app.cv.skills import SKILLS
 
 SECTIONS = {
-    "Experience": ("experience", "work history", "employment", "გამოცდილება"),
+    "Experience": (
+        "experience", "work history", "employment", "internship", "volunteer", "გამოცდილება",
+    ),
     "Education": ("education", "განათლება"),
-    "Skills": ("skills", "technologies", "უნარები"),
-    "Projects": ("projects", "პროექტები"),
+    "Skills": ("skills", "technologies", "competencies", "უნარები"),
+    "Projects": ("project", "პროექტ"),
 }
 # Word beginnings, so "develop" matches developed / developing / develops.
 ACTION_VERBS = (
     "increas", "reduc", "improv", "built", "build", "creat", "led", "lead", "saved", "grew",
     "automat", "cut", "launch", "decreas", "achiev", "deliver", "optimi", "develop",
     "implement", "design", "analy", "process", "deploy", "train", "manag", "migrat",
-    "integrat", "won", "rank",
+    "integrat", "won", "rank", "produc", "generat", "accelerat", "boost", "doubl", "tripl",
 )
 VERB = re.compile(r"\b(?:" + "|".join(ACTION_VERBS) + r")\w*")
 MIN_WORDS = 120
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE = re.compile(r"\+?\d[\d\s()-]{7,}\d")
-NUMBER = re.compile(r"\d+(?:[.,]\d+)?\s?%|\b(?!(?:19|20)\d\d\b)\d{2,}\b")
+# 30%, ~50 %, 10,000, 2.5x, or words like "millions" - but not years like 2024.
+NUMBER = re.compile(
+    r"\d+(?:[.,]\d+)?\s?%"
+    r"|\b(?!(?:19|20)\d\d\b)\d[\d,.]*\d\b"
+    r"|\b\d+(?:\.\d+)?x\b"
+    r"|\b(?:dozens|hundreds|thousands|millions|billions)\b"
+)
 
 
 @dataclass
@@ -67,7 +75,8 @@ def find_skills(lowered: str) -> list[str]:
     """Skills from SKILLS that appear as whole words (so 'java' does not match 'javascript')."""
     found = []
     for skill in SKILLS:
-        pattern = r"(?<![\w+#])" + re.escape(skill) + r"(?![\w+#])"
+        # Whole word only, an optional plural "s" is allowed ("REST APIs").
+        pattern = r"(?<![\w+#])" + re.escape(skill) + r"s?(?![\w+#])"
         if re.search(pattern, lowered):
             found.append(skill)
     return found
@@ -81,7 +90,12 @@ def _sections_check(lines: list[str]) -> Check:
         if not any(word in heading for heading in headings for word in words)
     ]
     points = 6 * (len(SECTIONS) - len(missing))
-    tip = "All main sections found." if not missing else "Add sections: " + ", ".join(missing)
+    if not missing:
+        tip = "All main sections found."
+    else:
+        tip = "Add sections: " + ", ".join(missing)
+        if "Experience" in missing:
+            tip += ". No job yet? Internships, volunteering or teaching assistant work count."
     return Check("Sections", points, 24, tip)
 
 
