@@ -1,4 +1,6 @@
 const paths = {
+  insights:'M3 3v18h18M7 16v-5m5 5V5m5 11V8',
+  codeMark:'M7 7l-5 5 5 5M17 7l5 5-5 5M14 3l-4 18',
   compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 7l-2.4 6.6L7 17l3.4-7Z',
   dashboard:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   cv:'M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6M9 16h4',

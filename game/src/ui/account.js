@@ -14,6 +14,7 @@ export function accountControl(ctx,page) {
     try {await signOut()}catch {/* the cookie is cleared anyway on the next visit */}
     window.google?.accounts?.id?.disableAutoSelect()
     ctx.user=null
+    ctx.cvFile=ctx.review=ctx.role=ctx.leetcode=ctx.friends=null
     location.hash='dashboard'
     ctx.draw()
   },'link')

@@ -1,5 +1,6 @@
 import {cfg,t,button,el,link,icon,stat,tier,label,meters,download} from './elements.js'
 import {summary} from '../engine/expedition.js'
+import {scoreCode} from '../engine/insights.js'
 
 export function logbook(ctx) {
   const box=el('section','panel log',el('h1','',t('history')))
@@ -56,7 +57,7 @@ export function report(ctx,run) {
   const total=summary(run)
   const pairs=run.results.map((r,i)=>({r,q:ctx.byId.get(run.ids[i])}))
   const emoji=pairs.map(({r})=>tier(r.tier)?.emoji??'⬜').join('')
-  const share=[t('climb')+' · '+run.day,emoji,total.score+'/'+total.max+' · '+t('points')+' · '+meters(total.altitude)].join('\n')
+  const share=[t('climb')+' · '+run.day,emoji,total.score+'/'+total.max+' · '+t('points')+' · '+meters(total.altitude),scoreCode(run,ctx.pack.id)].filter(Boolean).join('\n')
   const copy=button(t('copy'),async()=>{
     try {await navigator.clipboard.writeText(share);copy.textContent=t('copied')}
     catch {
@@ -97,7 +98,8 @@ export function report(ctx,run) {
     }
     sheet.append(item)
   })
-  intro.append(topicSummary(pairs))
+  intro.append(topicSummary(pairs),el('div','row wrap',link('insights','link',icon('insights'),t('insights')),
+    link('leaderboard','link',icon('trophy'),t('leaderboard'))))
   return el('div','reading',link('history','link',icon('book'),t('history')),
     el('div','report-grid',intro,chart(total)),sheet)
 }

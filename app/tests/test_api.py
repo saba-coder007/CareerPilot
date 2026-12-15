@@ -16,6 +16,10 @@ def client():
     return TestClient(server.app)
 
 
+def test_local_scan_removed(client):
+    assert client.post("/api/cv/skills").status_code in (404, 405)
+
+
 def fake_review(text, lang):
     return Review(72, "ok", ["a"], [], ["python", "sql"], ["data_analyst"], redacted=3)
 
