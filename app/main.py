@@ -3,63 +3,114 @@
 import streamlit as st
 
 from app.cv.parse import CVParseError, parse_cv
-from app.cv.score import score_cv
+from app.cv.score import Check, score_cv
+from app.i18n import LANGUAGES, t
+from app.jobs.links import build_job_links
+from app.jobs.roles import ROLES, ROLES_BY_KEY, suggest_roles
+from app.text import escape_markdown
 
-st.set_page_config(page_title="CareerPilot", page_icon="🧭")
+CUSTOM = "custom"
 
-st.title("CareerPilot")
-st.caption(
-    "Your CV is processed in memory only and is never stored. "
-    "This is not career advice and gives no job guarantee."
-)
 
-st.header("CV Analyzer")
-uploaded = st.file_uploader("Upload your CV (PDF or DOCX, max 5 MB)", type=["pdf", "docx"])
+def show_cv_analyzer(lang: str) -> list[str]:
+    """Show the CV upload and the review. Return the skills found (empty if none)."""
+    st.header(t(lang, "ui.cv_header"))
+    uploaded = st.file_uploader(t(lang, "ui.upload"), type=["pdf", "docx"], key="cv_file")
+    if uploaded is None:
+        return []
 
-if uploaded is not None:
     try:
         parsed = parse_cv(uploaded.name, uploaded.getvalue())
     except CVParseError as error:
         st.error(str(error))
-        st.stop()
+        return []
 
-    text = parsed.text
     if parsed.empty_pages:
         pages = ", ".join(str(number) for number in parsed.empty_pages)
-        st.warning(
-            f"Page(s) {pages} of {parsed.pages} have no readable text. They are probably images "
-            "or 'printed' from a browser. Application systems cannot read them either. "
-            "Export the CV again from Word or Google Docs."
-        )
+        st.warning(t(lang, "ui.empty_pages", pages=pages, total=parsed.pages))
 
-    report = score_cv(text)
+    report = score_cv(parsed.text, lang)
     if report.too_little_text:
-        st.warning(
-            f"We could only read {report.word_count} words from this file. "
-            "It is probably saved as images or shapes (for example printed from a browser). "
-            "Export it again from Word or Google Docs as PDF or DOCX. "
-            "Many company application systems would also fail to read it."
-        )
-        with st.expander("Extracted text"):
-            st.text(text)
-        st.stop()
+        st.warning(t(lang, "ui.too_little", words=report.word_count))
+        return []
 
-    st.metric("CV score", f"{report.total} / 100")
+    st.metric(t(lang, "ui.score"), f"{report.total} / 100")
+    st.subheader(t(lang, "ui.review"))
+    for check in report.checks:
+        show_check(check, lang)
 
-    st.subheader("How the score was calculated")
-    st.dataframe(
-        [
-            {"Check": c.name, "Points": f"{c.points} / {c.max_points}", "Tip": c.tip}
-            for c in report.checks
-        ],
-        hide_index=True,
+    return report.skills_found
+
+
+def show_check(check: Check, lang: str) -> None:
+    """One score part: the reason for the points and what to change."""
+    icon = "✅" if check.is_full else "⚠️"
+    title = f"{icon} {check.name}: {check.points} / {check.max_points}"
+    with st.expander(title, expanded=not check.is_full):
+        st.markdown(f"**{t(lang, 'ui.why')}:** {escape_markdown(check.why)}")
+        if check.fixes:
+            st.markdown(f"**{t(lang, 'ui.change')}:**")
+            for fix in check.fixes:
+                st.markdown(f"- {escape_markdown(fix)}")
+        else:
+            st.markdown(t(lang, "ui.nothing"))
+
+
+def show_job_search(skills: list[str], lang: str) -> None:
+    """Search buttons that open job sites with a role or the user's own words."""
+    st.header(t(lang, "jobs.header"))
+    st.caption(t(lang, "jobs.caption"))
+
+    suggested = suggest_roles(skills)
+    suggested_keys = [role.key for role in suggested]
+    other_keys = [role.key for role in ROLES if role.key not in suggested_keys]
+    # With a CV the best matching role comes first; without one the user types first.
+    if suggested_keys:
+        options = suggested_keys + [CUSTOM] + other_keys
+    else:
+        options = [CUSTOM] + other_keys
+
+    def option_label(key: str) -> str:
+        if key == CUSTOM:
+            return t(lang, "jobs.custom")
+        label = ROLES_BY_KEY[key].label(lang)
+        return t(lang, "jobs.suggested", label=label) if key in suggested_keys else label
+
+    choice = st.selectbox(
+        t(lang, "jobs.role"), options, format_func=option_label, key="job_role"
     )
 
-    st.subheader("Skills we found")
-    if report.skills_found:
-        st.text(", ".join(report.skills_found))
+    if choice == CUSTOM:
+        typed = st.text_input(t(lang, "jobs.custom_input"), max_chars=60, key="job_custom")
+        queries = [typed.strip()] if typed.strip() else []
     else:
-        st.text("No skills from our list were found.")
+        queries = list(ROLES_BY_KEY[choice].queries)
+        st.caption(t(lang, "jobs.both_languages"))
 
-    with st.expander("Extracted text"):
-        st.text(text)
+    if not queries:
+        st.info(t(lang, "jobs.hint"))
+        return
+
+    for query in queries:
+        links = build_job_links(query)
+        for column, link in zip(st.columns(len(links)), links):
+            column.link_button(f"{link.site}: {query}", link.url, width="stretch")
+
+
+st.set_page_config(page_title="CareerPilot", page_icon="🧭")
+
+# Every widget has a fixed key, so switching the language keeps the CV and the choices.
+language = st.radio(
+    "🌐",
+    list(LANGUAGES),
+    format_func=LANGUAGES.get,
+    horizontal=True,
+    label_visibility="collapsed",
+    key="lang",
+)
+st.title("CareerPilot")
+st.caption(t(language, "ui.privacy"))
+
+found_skills = show_cv_analyzer(language)
+st.divider()
+show_job_search(found_skills, language)
