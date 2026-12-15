@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "id": "dev-sample",
+  "title": "Caucasus essentials",
+  "track": "software-engineer",
+  "language": "en",
+  "reviewed": false,
+  "author": "dev-b",
+  "rounds": [
+    {
+      "prompt": "Name a built-in Python container type.",
+      "answers": [
+        {"text":"list","tier":"valley","aliases":[],"note":"A list keeps elements in order and can be changed."},
+        {"text":"dict","tier":"valley","aliases":["dictionary"],"note":"A dictionary maps hashable keys to values."},
+        {"text":"tuple","tier":"foothill","aliases":[],"note":"A tuple stores an ordered sequence of references that cannot be reassigned."},
+        {"text":"set","tier":"foothill","aliases":[],"note":"A set stores distinct hashable objects."},
+        {"text":"str","tier":"ridge","aliases":["string"],"note":"A string is an immutable sequence of Unicode code points."},
+        {"text":"range","tier":"ridge","aliases":[],"note":"A range represents an arithmetic sequence without storing every value."},
+        {"text":"bytes","tier":"summit","aliases":[],"note":"A bytes object is an immutable sequence of byte values."},
+        {"text":"bytearray","tier":"summit","aliases":[],"note":"A bytearray lets you update individual bytes in place."},
+        {"text":"frozenset","tier":"peak","aliases":[],"note":"A frozenset is immutable and can itself be a dictionary key."},
+        {"text":"memoryview","tier":"peak","aliases":[],"note":"A memoryview lets you inspect a buffer without copying its contents."}
+      ]
+    },
+    {
+      "prompt": "Name a SQL clause used in a PostgreSQL SELECT query.",
+      "answers": [
+        {"text":"SELECT","tier":"valley","aliases":[],"note":"The select list specifies the expressions returned by the query."},
+        {"text":"FROM","tier":"valley","aliases":[],"note":"FROM names the source relations."},
+        {"text":"WHERE","tier":"foothill","aliases":[],"note":"WHERE filters rows before grouping."},
+        {"text":"ORDER BY","tier":"foothill","aliases":[],"note":"ORDER BY controls the order of the output rows."},
+        {"text":"GROUP BY","tier":"ridge","aliases":[],"note":"GROUP BY collects rows with shared grouping values."},
+        {"text":"HAVING","tier":"ridge","aliases":[],"note":"HAVING filters groups after aggregation."},
+        {"text":"LIMIT","tier":"summit","aliases":[],"note":"LIMIT caps the number of rows returned."},
+        {"text":"OFFSET","tier":"summit","aliases":[],"note":"OFFSET skips a number of rows before returning results."},
+        {"text":"WINDOW","tier":"peak","aliases":[],"note":"WINDOW defines reusable named window specifications."},
+        {"text":"FETCH FIRST","tier":"peak","aliases":["fetch"],"note":"FETCH FIRST provides a standard SQL way to limit results."}
+      ]
+    },
+    {
+      "prompt": "Name a Git command that inspects repository state or history without changing commits.",
+      "answers": [
+        {"text":"status","tier":"valley","aliases":["git status"],"note":"Status compares the working tree, index and current commit."},
+        {"text":"log","tier":"valley","aliases":["git log"],"note":"Log lists commits reachable from the selected revision."},
+        {"text":"diff","tier":"foothill","aliases":["git diff"],"note":"Diff compares versions of tracked content."},
+        {"text":"show","tier":"foothill","aliases":["git show"],"note":"Show displays an object, such as a commit with its patch."},
+        {"text":"branch --list","tier":"ridge","aliases":["git branch --list"],"note":"This lists branches without creating one."},
+        {"text":"blame","tier":"ridge","aliases":["git blame"],"note":"Blame identifies the commit that last touched each line."},
+        {"text":"reflog","tier":"summit","aliases":["git reflog"],"note":"The reflog records recent changes to local reference tips."},
+        {"text":"shortlog","tier":"summit","aliases":["git shortlog"],"note":"Shortlog summarizes commits grouped by author by default."},
+        {"text":"ls-tree","tier":"peak","aliases":["git ls-tree"],"note":"This lists entries in a specified tree object."},
+        {"text":"rev-list","tier":"peak","aliases":["git rev-list"],"note":"This walks a commit graph and prints commit identifiers."}
+      ]
+    },
+    {
+      "prompt": "Name an HTTP request method, including methods defined by WebDAV.",
+      "answers": [
+        {"text":"GET","tier":"valley","aliases":[],"note":"GET requests a representation of a resource."},
+        {"text":"POST","tier":"valley","aliases":[],"note":"POST asks a resource to process the enclosed content."},
+        {"text":"PUT","tier":"foothill","aliases":[],"note":"PUT requests creation or replacement of a target's state."},
+        {"text":"DELETE","tier":"foothill","aliases":[],"note":"DELETE asks to remove the association between a URI and its current functionality."},
+        {"text":"PATCH","tier":"ridge","aliases":[],"note":"PATCH applies a set of changes to the target resource."},
+        {"text":"HEAD","tier":"ridge","aliases":[],"note":"HEAD returns GET metadata without response content."},
+        {"text":"OPTIONS","tier":"summit","aliases":[],"note":"OPTIONS requests information about available communication options."},
+        {"text":"CONNECT","tier":"summit","aliases":[],"note":"CONNECT requests a tunnel through an intermediary."},
+        {"text":"PROPFIND","tier":"peak","aliases":[],"note":"WebDAV uses PROPFIND to retrieve resource properties."},
+        {"text":"MKCOL","tier":"peak","aliases":[],"note":"WebDAV uses MKCOL to create a collection."}
+      ]
+    },
+    {
+      "prompt": "Name a statistic for describing the location or spread of numerical data.",
+      "answers": [
+        {"text":"mean","tier":"valley","aliases":["average","arithmetic mean"],"note":"Add the observations and divide by their count."},
+        {"text":"median","tier":"valley","aliases":[],"note":"The median splits ordered data at the halfway point."},
+        {"text":"mode","tier":"foothill","aliases":[],"note":"The mode is a value with the highest frequency."},
+        {"text":"range","tier":"foothill","aliases":[],"note":"Subtract the smallest value from the largest."},
+        {"text":"variance","tier":"ridge","aliases":[],"note":"Variance summarizes squared deviations from the mean."},
+        {"text":"standard deviation","tier":"ridge","aliases":["std","stdev"],"note":"The square root of variance has the original measurement units."},
+        {"text":"interquartile range","tier":"summit","aliases":["IQR"],"note":"Subtract the first quartile from the third to describe the middle half."},
+        {"text":"trimmed mean","tier":"summit","aliases":[],"note":"This mean discards a fraction of the observations at each end before averaging."},
+        {"text":"median absolute deviation","tier":"peak","aliases":["MAD"],"note":"Take the median of absolute distances from the median."},
+        {"text":"midrange","tier":"peak","aliases":["mid-range value"],"note":"The midrange is the average of the minimum and maximum."}
+      ]
+    },
+    {
+      "prompt": "Name a method of a Python list.",
+      "answers": [
+        {"text":"append","tier":"valley","aliases":[],"note":"Append adds a single item at the end."},
+        {"text":"pop","tier":"valley","aliases":[],"note":"Pop removes and returns an item, defaulting to the last one."},
+        {"text":"remove","tier":"foothill","aliases":[],"note":"Remove deletes the first occurrence of a specified value."},
+        {"text":"sort","tier":"foothill","aliases":[],"note":"Sort reorders a list in place."},
+        {"text":"extend","tier":"ridge","aliases":[],"note":"Extend adds each item from an iterable."},
+        {"text":"insert","tier":"ridge","aliases":[],"note":"Insert puts a value before the given index."},
+        {"text":"reverse","tier":"summit","aliases":[],"note":"Reverse flips the current order in place."},
+        {"text":"index","tier":"summit","aliases":[],"note":"Index finds the position of the first matching item."},
+        {"text":"copy","tier":"peak","aliases":[],"note":"Copy returns a shallow copy of the list."},
+        {"text":"count","tier":"peak","aliases":[],"note":"Count returns the number of items equal to the supplied value."}
+      ]
+    },
+    {
+      "prompt": "Name a PostgreSQL aggregate function.",
+      "answers": [
+        {"text":"COUNT","tier":"valley","aliases":[],"note":"COUNT with a column counts its non-null values."},
+        {"text":"SUM","tier":"valley","aliases":[],"note":"SUM adds non-null input values."},
+        {"text":"AVG","tier":"foothill","aliases":[],"note":"AVG calculates the arithmetic mean of non-null values."},
+        {"text":"MAX","tier":"foothill","aliases":[],"note":"MAX returns the greatest non-null value."},
+        {"text":"MIN","tier":"ridge","aliases":[],"note":"MIN returns the least non-null value."},
+        {"text":"STRING_AGG","tier":"ridge","aliases":[],"note":"STRING_AGG combines non-null values with a delimiter."},
+        {"text":"ARRAY_AGG","tier":"summit","aliases":[],"note":"ARRAY_AGG collects input values into an array."},
+        {"text":"BOOL_AND","tier":"summit","aliases":[],"note":"BOOL_AND checks whether all non-null Boolean inputs are true."},
+        {"text":"JSONB_AGG","tier":"peak","aliases":[],"note":"JSONB_AGG collects values into a JSONB array."},
+        {"text":"CORR","tier":"peak","aliases":[],"note":"CORR computes a correlation coefficient for paired numeric data."}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "rounds": 7, "tries": 5, "timezone": "Asia/Tbilisi",
+  "preview": 3000, "answer": 25000, "warning": 3000, "feedback": 1200,
+  "meters": 7, "history": 10, "badge": 2200, "peakDelay": 1000, "slip": 650,
+  "tick": 80, "shake": 300, "answerLimit": 128, "pack": "dev-sample",
+  "motion":{"transition":150,"arrive":450,"badge":280,"fade":180,"fps":30},
+  "landmarks": {"gori":588, "mestia":1500, "leyli":3157, "tetnuldi":4858},
+  "audio": {"start":[330,494,660],"submit":[415],"reject":[215,161],"warning":[780,780],"fanfare":[659,830,988,1319],"note":0.15,"gap":0.13,"volume":0.075},
+  "topics": ["code","algo","sql","web","ml"],
+  "tiers": [
+    {"id":"valley","icon":"●","emoji":"🟢","points":10,"climb":2000,"tone":330},
+    {"id":"foothill","icon":"■","emoji":"🟩","points":30,"climb":2500,"tone":392},
+    {"id":"ridge","icon":"▲","emoji":"🔺","points":60,"climb":3000,"tone":440},
+    {"id":"summit","icon":"◆","emoji":"🔷","points":85,"climb":3500,"tone":523},
+    {"id":"peak","icon":"★","emoji":"⭐","points":100,"climb":4000,"tone":659}
+  ],
+  "colors": {
+    "sky":"#e6f4f5", "ink":"#122f34", "panel":"#ffffff", "edge":"#dbe6e3",
+    "accent":"#076558", "success":"#08604e", "rose":"#ae3345", "muted":"#496367",
+    "paper":"#f5f8f6", "soft":"#e0f4eb", "orange":"#ff723e", "sand":"#fff0d6",
+    "amber":"#904313", "navy":"#193e53", "quiet":"#809697", "warm":"#fff5ee",
+    "shadowColor":"#123b3505",
+    "shadowAction":"#073f3517",
+    "mistHeavy":"#effbf7ec",
+    "mistSoft":"#effbf7a3",
+    "mistMobile":"#effbf7e6",
+    "mist":"#effbf7",
+    "translucent":"#ffffffd9",
+    "frost":"#f6fffae0",
+    "tint":"#123b4214",
+    "shadowFloat":"#122f3421",
+    "shadowHud":"#16364714",
+    "backdrop":"#10233173"
+  },
+  "scene":{
+    "skies":[["#80c8ef","#fff0ca"],["#64b6da","#ffe3a8"],["#6ba6da","#ffc698"],["#728cca","#ffd0be"],["#665da6","#ffb368"]],
+    "far":["#94bdd0","#b5d7e0","#ecf9f5"],"mid":["#567f9f","#81afc3","#fffbee"],"near":["#366476","#599391","#b3d0be"],
+    "trees":["#143f46","#24605b","#317363","#5a9574"],"stone":["#304452","#506679","#8e9da0","#c3b995","#fff3d4"],
+    "grass":["#377461","#77ab64","#b9d770","#e5ed94"],"sun":"#fff8ce","cloud":"#fffdf1","glow":"#ffc758",
+    "player":{"x":"#142e42","r":"#ec522e","o":"#ff973d","y":"#ffe381","w":"#fffbe1","f":"#ffca92","b":"#315e76","c":"#5bd3cd","p":"#ba3531"}
+  }
+}
