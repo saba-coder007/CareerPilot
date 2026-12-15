@@ -1,15 +1,16 @@
-"""CareerPilot backend: a small FastAPI server for the web UI in app/web.
+"""CareerPilot backend: a small FastAPI server for the dashboard and Interview Climb.
 
-Run it with scripts/run_local.py. It listens only on 127.0.0.1.
-Uploaded CVs are read in memory, sent only to the local AI, and never saved or logged.
+Run it with scripts/run_local.py. It listens only on 127.0.0.1 and serves everything on one
+address: the dashboard (index.html + game/), the question packs, and the /api endpoints.
+Uploaded CVs are read in memory, redacted, sent to Gemini, and never saved or logged.
 """
 
+import importlib.util
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, RedirectResponse
 
 from app.ai.review import AIUnavailable, ai_status, review_cv
 from app.cv.parse import MAX_BYTES, CVParseError, parse_cv
@@ -18,7 +19,18 @@ from app.jobs.links import build_job_links
 from app.jobs.roles import ROLES, ROLES_BY_KEY
 from app.roadmap.plan import build_roadmap
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_site_files() -> tuple[dict[str, Path], dict[str, str]]:
+    """Reuse the allow-list of public files from game/serve.py, so both servers serve the same."""
+    spec = importlib.util.spec_from_file_location("game_serve", ROOT / "game" / "serve.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.FILES, module.TYPES
+
+
+SITE_FILES, SITE_TYPES = _load_site_files()
 LANGS = ("en", "ka")
 
 # Only our own files may run in the page. AI text is shown with textContent, never as HTML.
@@ -109,9 +121,15 @@ def roadmap(role: str, skills: Annotated[list[str] | None, Query()] = None) -> d
     }
 
 
-@app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(WEB_DIR / "index.html")
+@app.get("/game", include_in_schema=False)
+def game_redirect() -> RedirectResponse:
+    return RedirectResponse("/game/")
 
 
-app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+@app.get("/{path:path}", include_in_schema=False)
+def site_file(path: str) -> FileResponse:
+    """Only files on the allow-list: no directory listings, no source outside it."""
+    file = SITE_FILES.get("/" + path)
+    if file is None or file.is_symlink() or not file.is_file():
+        raise HTTPException(status_code=404, detail="Not found.")
+    return FileResponse(file, media_type=SITE_TYPES[file.suffix])

@@ -1,96 +1,230 @@
-import {cvChecks as checks} from '../engine/cv.js'
-import {cfg,t,button,el,link,icon,tool,choose,meters} from './elements.js'
+import {cfg,t,button,el,link,icon,meters} from './elements.js'
 import {progress} from '../engine/progress.js'
 import {summary} from '../engine/expedition.js'
 import {dayKey} from '../engine/daily.js'
+import {reviewCV,roleList,jobSearches,roadmap} from '../engine/api.js'
 
-const roles=[
-  ['Orbit Labs','frontend','tbilisi','hybrid','full','React, TypeScript, CSS'],
-  ['Layer','machine','georgia','remote','intern','Python, pandas, scikit-learn'],
-  ['Flux Studio','pythonDev','tbilisi','onsite','full','Python, Django, SQL'],
-  ['Sonar','analyst','batumi','hybrid','intern','SQL, Excel, Python'],
-  ['North Peak','qa','georgia','remote','full','JavaScript, Playwright, Git'],
-  ['Modula','backend','tbilisi','onsite','intern','Node.js, PostgreSQL, Git']
-]
+// The uploaded CV drives every page: the AI review, the roles, the job links and the roadmap.
+// ctx.review lives only in memory. A refresh or "Delete my data" forgets it.
 
-export function jobs(ctx,page) {
-  const compact=page==='dashboard', saved=page==='saved'
-  const list=el('div','job-list')
-  const input=el('input')
-  input.type='search'
-  input.placeholder=t('search')
-  input.setAttribute('aria-label',input.placeholder)
-  const select=choose(['mode','remote','hybrid','onsite'],'mode',refresh,'mode')
-  input.oninput=refresh
-  const heading=el('div','row between wrap',el('h2','',icon('jobs'),t(compact?'roles':saved?'saved':'all')),
-    compact?link('jobs','link',t('viewAll'),icon('arrow')):link(saved?'jobs':'saved','link',icon('save'),t(saved?'all':'saved')))
-  const panel=el('section','panel jobs',heading)
-  if(!compact) panel.append(el('div','row filters',el('label','search',icon('search'),input),select))
-  panel.append(list)
-  function refresh() {
-    list.replaceChildren()
-    for(const [i,[company,role,place,mode,kind,tech]] of roles.entries()) {
-      if(compact && i>=3) break
-      if(saved && !ctx.settings.saved.includes(company) || select.value!=='mode' && mode!==select.value) continue
-      const desc=[company,t(role),t(place),t(mode),t(kind),tech].join(' ')
-      if(!desc.toLowerCase().includes(input.value.trim().toLowerCase())) continue
-      const mark=tool('save','save',()=>{
-        const arr=ctx.settings.saved
-        ctx.settings.saved=arr.includes(company)?arr.filter(s=>s!==company):[...arr,company]
-        ctx.saveSettings()
-        if(saved) refresh()
-        else paint()
-      })
-      function paint(){
-        const active=ctx.settings.saved.includes(company)
-        mark.setAttribute('aria-pressed',active)
-        mark.setAttribute('aria-label',t(active?'unsave':'save')+' '+t(role))
-        mark.title=t(active?'unsave':'save')
-      }
-      paint()
-      list.append(el('div','row job',el('span','logo logo'+i,company[0]),
-        el('details','',el('summary','',el('strong','',t(role)),el('small','',company+' · '+t(place))),
-          el('p','',tech),el('small','',t(kind)+' · '+t(mode))),
-        el('span','tag',t(mode)),mark))
-    }
-    if(!list.children.length) list.append(el('p','empty',t('none')))
-  }
-  refresh()
-  return compact?panel:el('div','reading',el('h1','',t('jobs')),el('p','subtitle',t('openings')),panel)
+const lang=()=>document.documentElement.lang==='ka'?'ka':'en'
+
+// External links come only from our own server lists, and only https is allowed.
+function outLink(url,cls,...items) {
+  const a=el('a',cls,...items)
+  a.href=String(url).startsWith('https://')?url:'#'
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  return a
 }
 
+function gauge(score) {
+  const meter=el('strong','gauge',el('span','',String(score??'–'),el('small','','/100')))
+  meter.style.setProperty('--remaining',(score??0)*3.6+'deg')
+  return meter
+}
+
+function problem(error) {
+  if(error.message==='offline') return t('aiOffline')
+  return error.message && error.message!=='failed' ? error.message : t('aiFailed')
+}
+
+function chosenRole(ctx) {
+  return ctx.role ?? ctx.review?.roles[0]?.key ?? null
+}
+
+function suggestedKeys(ctx) {
+  return ctx.review ? ctx.review.roles.map(r=>r.key) : []
+}
+
+// ---------- CV ----------
 
 function scoreCard(ctx) {
-  const sample=!ctx.cv
-  const points=checks(ctx.cv||t('sampleCV')).reduce((sum,c)=>sum+c[1],0)
-  const meter=el('strong','gauge',el('span','',points,el('small','','/100')))
-  meter.style.setProperty('--remaining',points*3.6+'deg')
-  return el('section','panel cv-summary',el('h2','',icon('cv'),t('cvTitle')),
-    el('div','row',meter,el('div','',el('small','tag',t(sample?'sampleScore':'yourCV')),el('p','',t('cvTip')))),
-    link('cv','light',t(sample?'cvOpen':'viewReport'),icon('arrow')))
-}
-export function cvPage(ctx) {
-  const input=el('textarea')
-  input.value=ctx.cv
-  input.placeholder=t('paste')
-  input.setAttribute('aria-label',t('yourCV'))
-  const output=el('section','panel')
-  output.setAttribute('aria-live','polite')
-  const update=()=>{
-    ctx.cv=input.value.trim()
-    output.replaceChildren(el('h2','',t('checks')))
-    if(!ctx.cv) return output.append(el('p','',t('emptyCV')))
-    const result=checks(ctx.cv)
-    output.append(el('h1','cv-total',result.reduce((sum,row)=>sum+row[1],0)+' / 100'))
-    for(const [name,score,max] of result) output.append(el('div','check',
-      el('div','row between',el('strong','',t(name)),el('b','',score+'/'+max)),el('p','',t(score===max?'complete':name+'Tip'))))
+  const review=ctx.review
+  const panel=el('section','panel cv-summary',el('h2','',icon('cv'),t('cvTitle')))
+  if(!review) {
+    panel.append(el('p','',t('cvStart')),link('cv','primary',t('cvUpload'),icon('arrow')))
+    return panel
   }
-  update()
-  const entry=el('section','panel text-input',el('div','row between',el('h2','',t('yourCV')),
-    button(t('sample'),()=>{input.value=t('sampleCV');update()},'link')),input,
-    el('div','row',button(t('cvOpen'),update,'primary'),button(t('clear'),()=>{input.value='';update()})))
-  return el('div','reading wide',el('h1','',t('cv')),el('p','subtitle',t('cvIntro')),el('div','report-grid',entry,output))
+  panel.append(el('div','row',gauge(review.score),el('div','',el('small','tag',t('aiReview')),el('p','',review.summary))),
+    link('cv','light',t('viewReport'),icon('arrow')))
+  return panel
 }
+
+function reviewPanel(ctx) {
+  const review=ctx.review
+  const out=el('section','panel ai-review')
+  out.setAttribute('aria-live','polite')
+  if(!review) {
+    out.append(el('h2','',t('checks')),el('p','',t('emptyCV')))
+    return out
+  }
+  out.append(el('div','row',gauge(review.score),el('div','',el('h2','',t('cvTitle')),el('p','',review.summary))))
+  if(review.redacted) out.append(el('small','muted',t('redacted',{n:review.redacted})))
+  if(review.lang!==lang()) out.append(el('p','note',t('otherLang')))
+  if(review.empty_pages?.length) out.append(el('p','warning',t('emptyPages',{pages:review.empty_pages.join(', ')})))
+  const strengths=el('ul','plain-list')
+  for(const s of review.strengths) strengths.append(el('li','',s))
+  if(!review.strengths.length) strengths.append(el('li','',t('nothing')))
+  out.append(el('h3','',icon('tick'),t('strengths')),strengths)
+  const fixes=el('ol','fix-list')
+  for(const f of review.fixes) fixes.append(el('li','',el('strong','',f.problem),el('p','',f.suggestion)))
+  if(!review.fixes.length) fixes.append(el('li','',t('nothing')))
+  out.append(el('h3','',icon('flag'),t('fixes')),fixes)
+  if(review.roles.length) {
+    const chips=el('div','row wrap role-chips')
+    for(const role of review.roles) {
+      chips.append(button(role.label,()=>{
+        ctx.role=role.key
+        location.hash='jobs'
+      },'light'))
+    }
+    out.append(el('h3','',icon('jobs'),t('fitRoles')),chips)
+  }
+  return out
+}
+
+export function cvPage(ctx) {
+  const input=el('input')
+  input.type='file'
+  input.accept='.pdf,.docx'
+  input.className='sr'
+  input.id='cv-file'
+  const name=el('span','file-name',ctx.cvFile?.name ?? t('dropHint'))
+  const drop=el('label','drop-zone',icon('cv'),name,input)
+  drop.htmlFor=input.id
+  const status=el('p','cv-status')
+  status.setAttribute('role','status')
+  const analyze=button(t('cvOpen'),run,'primary')
+  analyze.disabled=!ctx.cvFile
+  const choose=file=>{
+    if(!file) return
+    ctx.cvFile=file
+    name.textContent=file.name
+    analyze.disabled=false
+    status.textContent=''
+  }
+  input.onchange=()=>choose(input.files[0])
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
+  drop.ondragleave=()=>drop.classList.remove('over')
+  drop.ondrop=e=>{
+    e.preventDefault()
+    drop.classList.remove('over')
+    choose(e.dataTransfer.files[0])
+  }
+  async function run() {
+    if(!ctx.cvFile || ctx.busy) return
+    ctx.busy=true
+    analyze.disabled=true
+    status.className='cv-status'
+    status.textContent=t('aiWorking')
+    const box=page
+    try {
+      const review=await reviewCV(ctx.cvFile,lang())
+      ctx.review={...review,lang:lang()}
+      ctx.role=null
+      ctx.busy=false
+      if(ctx.current(box)) ctx.draw()
+    }catch(error) {
+      status.className='cv-status warning'
+      status.textContent=problem(error)
+    }finally {
+      ctx.busy=false
+      analyze.disabled=!ctx.cvFile
+    }
+  }
+  if(ctx.busy) status.textContent=t('aiWorking')
+  const again=ctx.review && ctx.review.lang!==lang() && ctx.cvFile ?
+    button(t('reanalyze'),run,'link') : null
+  const entry=el('section','panel cv-upload',el('h2','',t('yourCV')),el('p','',t('uploadHint')),drop,
+    el('small','privacy-note',t('cvPrivacy')),el('div','row wrap',analyze,again),status)
+  const page=el('div','reading wide',el('h1','',t('cv')),el('p','subtitle',t('cvIntro')),
+    el('div','report-grid',entry,reviewPanel(ctx)))
+  return page
+}
+
+// ---------- jobs and roadmap ----------
+
+function needCV(text) {
+  return el('div','need-cv',el('p','',t(text)),link('cv','primary',t('cvUpload'),icon('arrow')))
+}
+
+async function fillJobs(ctx,box,role,compact) {
+  try {
+    const data=await jobSearches(role,lang())
+    if(!ctx.current(box)) return
+    const links=el('div',compact?'job-links compact':'job-links')
+    for(const search of data.searches) for(const link of search.links) {
+      links.append(outLink(link.url,'light job-link',el('strong','',link.site),el('span','job-query',search.query),icon('arrow')))
+    }
+    box.replaceChildren(links)
+  }catch(error) {
+    if(ctx.current(box)) box.replaceChildren(el('p','warning',problem(error)))
+  }
+}
+
+async function fillRoadmap(ctx,box,role) {
+  try {
+    const [plan,roles]=await Promise.all([roadmap(role,ctx.review?.skills??[]),roleList(lang())])
+    if(!ctx.current(box)) return
+    const label=roles.find(r=>r.key===role)?.label ?? role
+    const bar=el('div','road-bar',el('span',''))
+    bar.firstChild.style.setProperty('--done',plan.total?plan.have.length/plan.total:0)
+    const parts=[el('p','',t('roadProgress',{role:label,have:plan.have.length,total:plan.total})),bar]
+    if(plan.have.length) parts.push(el('p','',el('strong','',t('roadHave')+': '),plan.have.map(s=>s.name).join(', ')))
+    if(plan.to_learn.length) {
+      const list=el('ol','learn-list')
+      for(const step of plan.to_learn) list.append(el('li','',el('strong','',step.name),' · ',outLink(step.url,'learn-link',step.title)))
+      parts.push(el('h3','',icon('book'),t('roadNext')),list)
+    } else parts.push(el('p','note',t('roadDone')))
+    box.replaceChildren(...parts)
+  }catch(error) {
+    if(ctx.current(box)) box.replaceChildren(el('p','warning',problem(error)))
+  }
+}
+
+export function jobs(ctx,page) {
+  const compact=page==='dashboard'
+  const heading=el('div','row between wrap',el('h2','',icon('jobs'),t(compact?'roles':'jobsForCV')),
+    compact?link('jobs','link',t('viewAll'),icon('arrow')):null)
+  const panel=el('section','panel jobs',heading)
+  if(!ctx.review) {
+    panel.append(needCV('jobsNeedCV'))
+    return compact?panel:el('div','reading',el('h1','',t('jobs')),el('p','subtitle',t('openings')),panel)
+  }
+  const role=chosenRole(ctx)
+  const links=el('div','job-box',el('p','muted',t('loading')))
+  if(compact) {
+    const names=el('div','row wrap role-chips')
+    for(const r of ctx.review.roles) names.append(link('jobs','tag',r.label))
+    panel.append(names,links)
+    if(role) fillJobs(ctx,links,role,true)
+    return panel
+  }
+  const select=el('select')
+  select.setAttribute('aria-label',t('role'))
+  const suggested=suggestedKeys(ctx)
+  roleList(lang()).then(roles=>{
+    if(!ctx.current(select)) return
+    const ordered=[...roles.filter(r=>suggested.includes(r.key)),...roles.filter(r=>!suggested.includes(r.key))]
+    for(const r of ordered) select.add(new Option(suggested.includes(r.key)?t('fits',{label:r.label}):r.label,r.key))
+    select.value=role
+  }).catch(()=>{})
+  select.onchange=()=>{
+    ctx.role=select.value
+    ctx.draw()
+  }
+  panel.append(el('label','field',t('role'),select),links,el('small','muted',t('notAffiliated')))
+  const road=el('div','road-box',el('p','muted',t('loading')))
+  const roadPanel=el('section','panel roadmap',el('h2','',icon('book'),t('roadTitle')),el('p','muted',t('roadIntro')),road)
+  if(role) {
+    fillJobs(ctx,links,role,false)
+    fillRoadmap(ctx,road,role)
+  }
+  return el('div','reading',el('h1','',t('jobs')),el('p','subtitle',t('openings')),panel,roadPanel)
+}
+
+// ---------- dashboard ----------
 
 export function dashboard(ctx) {
   const now=Date.now(),state=ctx.data
@@ -98,7 +232,7 @@ export function dashboard(ctx) {
   const best=Math.max(0,...Object.values(state.days).map(d=>d.best??0))
   const date=new Date(now).toLocaleDateString(document.documentElement.lang,{weekday:'short',month:'long',day:'numeric',timeZone:cfg.timezone})
   const hero=el('section','feature',ctx.land('banner').canvas,el('div','banner-text',
-    el('span','kicker',icon('zap'),t('challenge')),el('h1','',t('climb')),el('p','',t('hero')),
+    el('span','kicker',icon('zap'),t('challenge')),el('h1','',t('climb')),el('p','',t(ctx.review?'heroCV':'hero')),
     el('div','row wrap',link('climb','primary',t(info.active?'resume':'start'),icon('arrow')),
       el('small','',t('remaining',{n:info.remaining,max:cfg.tries})))))
   const days=n=>n===1?t('day'):t('days',{n})
@@ -114,7 +248,8 @@ export function dashboard(ctx) {
     el('strong','big',best+' / '+summary({results:[]}).max),el('small','',t('daily')+' · '+meters(best*cfg.meters)))
   const last=state.history.at(0)
   if(last) recent.append(button(last.day+' · '+t(last.mode)+' · '+summary(last).score+'/'+summary(last).max,()=>ctx.report(last),'link'))
-  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',t(ctx.previewUser?'hello':'guestHello')),el('p','',t('subtitle'))),
+  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',t(ctx.previewUser?'hello':'guestHello')),
+    el('p','',t(ctx.review?'subtitleCV':'subtitle'))),
     el('time','row',icon('calendar'),date)),
     el('div','grid',hero,streak,jobs(ctx,'dashboard'),el('div','stack',scoreCard(ctx),recent)))
 }

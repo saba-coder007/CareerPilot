@@ -77,7 +77,7 @@ function navigation(ctx,page) {
     ctx.draw()
   },'tool lang')
   language.title=t('language')
-  const actions=el('div','row top-tools',language,link('saved','tool',icon('save'),el('span','sr',t('saved'))),
+  const actions=el('div','row top-tools',language,
     link('settings','tool',icon('settings'),el('span','sr',t('settings'))))
   const auth=accountPages.includes(page)
   if(auth) actions.replaceChildren(language)
@@ -160,6 +160,9 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.data=initial()
     ctx.selected=null
     ctx.cv=''
+    ctx.cvFile=null
+    ctx.review=null
+    ctx.role=null
     ctx.previewUser=false
     ctx.draw()
   }
@@ -210,7 +213,7 @@ export async function boot(load,defaultPage='dashboard') {
     root.replaceChildren()
     if(!playing) root.append(navigation(ctx,page))
     root.append(el('main',page==='climb'?'game':auth?'container account-page':'container',content))
-    document.title=(page==='report'?t('result'):auth || ['cv','jobs','settings','saved','climb','history'].includes(page)?t(page):t('dashboard'))+' · '+t('brand')
+    document.title=(page==='report'?t('result'):auth || ['cv','jobs','settings','climb','history'].includes(page)?t(page):page==='saved'?t('jobs'):t('dashboard'))+' · '+t('brand')
     window.scrollTo(0,0)
     landscape?.start()
     ctx.tick?.()

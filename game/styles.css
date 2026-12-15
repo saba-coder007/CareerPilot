@@ -141,3 +141,38 @@ dialog p { margin-bottom:20px }
 }
 .reduce :is(.preview,.shake,.badge,.climb) {animation:fade var(--fade)}
 .reduce * {transition:none}
+
+/* CV-first pages: upload, AI review, job links and roadmap (served with the AI backend). */
+.cv-upload { display:flex; flex-direction:column; gap:16px }
+.drop-zone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; min-height:150px;
+  padding:24px; border:2px dashed var(--edge); border-radius:18px; background:var(--paper); color:var(--accent);
+  text-align:center; cursor:pointer; transition:border-color .15s,background .15s }
+.drop-zone:hover,.drop-zone.over,.drop-zone:focus-within { border-color:var(--accent); background:var(--soft) }
+.drop-zone svg { width:34px; height:34px }
+.file-name { color:var(--ink); font-weight:600; overflow-wrap:anywhere }
+.privacy-note,.muted { color:var(--muted); font-size:.82rem; line-height:1.45 }
+.cv-status:empty { display:none }
+.cv-status,.warning,.note { border-radius:12px; padding:10px 14px; margin:0 }
+.cv-status { background:var(--soft); color:var(--accent) }
+.warning,.cv-status.warning { background:var(--warm); color:var(--rose) }
+.note { background:var(--sky); color:var(--navy) }
+.ai-review { display:flex; flex-direction:column; gap:12px }
+.ai-review h3,.roadmap h3 { display:flex; align-items:center; gap:8px; margin:10px 0 0; font-size:1rem }
+.ai-review .row { gap:18px }
+.plain-list,.fix-list,.learn-list { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px }
+.fix-list p { margin:2px 0 0; color:var(--muted) }
+.role-chips { gap:8px }
+.role-chips .light { min-height:38px }
+.need-cv { display:flex; flex-direction:column; align-items:flex-start; gap:14px; margin-top:14px }
+.job-box,.road-box { margin-top:14px }
+.job-links { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px }
+.job-links.compact { grid-template-columns:minmax(0,1fr) }
+.job-link { justify-content:flex-start; min-height:48px; padding:10px 14px; text-decoration:none }
+.job-link .job-query { flex:1; color:var(--muted); font-size:.88rem; overflow-wrap:anywhere }
+.job-link svg { flex:none }
+.field { display:flex; flex-direction:column; gap:6px; margin-top:14px; font-weight:600 }
+.field select { font:inherit; padding:10px; border-radius:12px; border:1px solid var(--edge); background:var(--panel); color:var(--ink) }
+.roadmap { margin-top:22px }
+.road-bar { height:12px; border-radius:99px; background:var(--edge); overflow:hidden }
+.road-bar span { --done:0; display:block; height:100%; width:calc(var(--done) * 100%); background:var(--accent) }
+.learn-link { color:var(--accent); font-weight:600 }
