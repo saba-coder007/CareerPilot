@@ -13,6 +13,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 
 from app.ai.review import AIUnavailable, ai_status, review_cv
+from app.api.auth_routes import router as auth_router
 from app.cv.parse import MAX_BYTES, CVParseError, parse_cv
 from app.cv.skills import SKILLS
 from app.jobs.links import build_job_links
@@ -34,14 +35,21 @@ SITE_FILES, SITE_TYPES = _load_site_files()
 LANGS = ("en", "ka")
 
 # Only our own files may run in the page. AI text is shown with textContent, never as HTML.
+# Only our own files and Google's sign-in library may run in the page.
+# AI text is shown with textContent, never as HTML.
+GOOGLE_GSI = "https://accounts.google.com/gsi/"
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
-        "form-action 'self'"
+        f"default-src 'self'; script-src 'self' {GOOGLE_GSI}client; "
+        # Google's sign-in library sets inline styles on its button, so styles allow 'unsafe-inline'.
+        # Scripts stay strict: only our files and Google's library.
+        f"style-src 'self' 'unsafe-inline' {GOOGLE_GSI}style; img-src 'self' data:; "
+        f"connect-src 'self' {GOOGLE_GSI}; frame-src {GOOGLE_GSI}; object-src 'none'; "
+        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # Google sign-in on http://localhost needs this referrer policy (see the GSI setup guide).
+    "Referrer-Policy": "no-referrer-when-downgrade",
     "Cache-Control": "no-store",
 }
 
@@ -119,6 +127,9 @@ def roadmap(role: str, skills: Annotated[list[str] | None, Query()] = None) -> d
         "to_learn": [step.__dict__ for step in plan.to_learn],
         "total": plan.total,
     }
+
+
+app.include_router(auth_router)
 
 
 @app.get("/game", include_in_schema=False)

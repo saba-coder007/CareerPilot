@@ -240,3 +240,6 @@ app/static/game/
 Thumbs.db
 .vscode/
 .idea/
+
+# CareerPilot local data: signed-in users, saved progress, session key
+/data/

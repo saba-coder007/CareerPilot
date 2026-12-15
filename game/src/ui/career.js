@@ -117,7 +117,8 @@ export function cvPage(ctx) {
     ctx.busy=true
     analyze.disabled=true
     status.className='cv-status'
-    status.textContent=t('aiWorking')
+    ctx.busySince=Date.now()
+    waiting(ctx,status)
     const box=page
     try {
       const review=await reviewCV(ctx.cvFile,lang())
@@ -133,7 +134,7 @@ export function cvPage(ctx) {
       analyze.disabled=!ctx.cvFile
     }
   }
-  if(ctx.busy) status.textContent=t('aiWorking')
+  if(ctx.busy) waiting(ctx,status)
   const again=ctx.review && ctx.review.lang!==lang() && ctx.cvFile ?
     button(t('reanalyze'),run,'link') : null
   const entry=el('section','panel cv-upload',el('h2','',t('yourCV')),el('p','',t('uploadHint')),drop,
@@ -248,8 +249,21 @@ export function dashboard(ctx) {
     el('strong','big',best+' / '+summary({results:[]}).max),el('small','',t('daily')+' · '+meters(best*cfg.meters)))
   const last=state.history.at(0)
   if(last) recent.append(button(last.day+' · '+t(last.mode)+' · '+summary(last).score+'/'+summary(last).max,()=>ctx.report(last),'link'))
-  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',t(ctx.previewUser?'hello':'guestHello')),
+  return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',ctx.user?t('hello',{name:ctx.user.name}):t('guestHello')),
     el('p','',t(ctx.review?'subtitleCV':'subtitle'))),
     el('time','row',icon('calendar'),date)),
     el('div','grid',hero,streak,jobs(ctx,'dashboard'),el('div','stack',scoreCard(ctx),recent)))
+}
+
+/* While the AI works, count the seconds so the wait feels alive. */
+function waiting(ctx,status) {
+  const show=()=>{
+    const sec=Math.round((Date.now()-(ctx.busySince??Date.now()))/1000)
+    status.textContent=`${t('aiWorking')} ${t('aiSeconds',{sec})}`
+  }
+  show()
+  const timer=setInterval(()=>{
+    if(!ctx.busy || !status.isConnected) return clearInterval(timer)
+    show()
+  },1000)
 }
