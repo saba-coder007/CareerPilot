@@ -20,17 +20,26 @@ def fake_review(text, lang):
     return Review(72, "ok", ["a"], [], ["python", "sql"], ["data_analyst"], redacted=3)
 
 
-def test_home_page_has_security_headers(client):
+def test_dashboard_has_security_headers(client):
     response = client.get("/")
     assert response.status_code == 200
-    assert "CareerPilot" in response.text
+    assert "game/src/main.js" in response.text
     assert "script-src 'self'" in response.headers["content-security-policy"]
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
-def test_static_files_are_served(client):
-    assert client.get("/static/app.js").status_code == 200
-    assert client.get("/static/style.css").status_code == 200
+def test_game_and_its_files_are_served(client):
+    assert client.get("/game", follow_redirects=False).headers["location"] == "/game/"
+    assert client.get("/game/").status_code == 200
+    script = client.get("/game/src/main.js")
+    assert script.status_code == 200
+    assert script.headers["content-type"].startswith("text/javascript")
+    assert client.get("/game/questions/sql.json").status_code == 200
+
+
+def test_files_outside_the_allow_list_are_hidden(client):
+    for path in ("/.env", "/app/api/server.py", "/game/serve.py", "/requirements.txt", "/../x"):
+        assert client.get(path).status_code == 404, path
 
 
 def test_api_docs_are_off(client):

@@ -3,11 +3,15 @@ import {summary,launch,submit,tick,finish} from '../engine/expedition.js'
 import {ease,climbTime,totals} from '../engine/scoring.js'
 import {countdown} from '../engine/timer.js'
 import {remaining} from '../engine/daily.js'
+import {focusDrills} from '../engine/focus.js'
 
 export function gameHome(ctx) {
   const left=remaining(ctx.data,Date.now())
   const running=ctx.data.run
-  const start=mode=>ctx.change(data=>launch(data,mode==='drill'?ctx.drills:ctx.bank,mode,Date.now()),()=>{
+  // With an uploaded CV, quick drills cover the topics of the roles the AI suggested.
+  const roleKeys=ctx.review?ctx.review.roles.map(r=>r.key):[]
+  const pool=focusDrills(ctx.drills,roleKeys)
+  const start=mode=>ctx.change(data=>launch(data,mode==='drill'?pool:ctx.bank,mode,Date.now()),()=>{
     ctx.audio.play('start')
     ctx.draw()
   })
@@ -16,12 +20,14 @@ export function gameHome(ctx) {
   daily.disabled=!left
   const practice=button(t('practice'),()=>start('practice'))
   practice.prepend(icon('climb'))
-  const drills=button(t('drill')+' · '+t('drillText',{n:ctx.drills.length}),()=>start('drill'),'link')
+  const forCV=pool!==ctx.drills
+  const drillLabel=forCV?t('drillCV',{n:pool.length,role:ctx.review.roles[0].label}):t('drillText',{n:pool.length})
+  const drills=button(t('drill')+' · '+drillLabel,()=>start('drill'),forCV?'primary':'link')
   drills.append(icon('arrow'))
   const guide=el('details','guide',el('summary','',t('guide')),el('p','',t('rules')),
     el('div','badges',...cfg.tiers.map(v=>el('span','tag',label(v.id)+' +'+v.points))))
   const panel=el('div','base panel',el('span','kicker',icon('flag'),ctx.pack.title),
-    el('h1','',t('climb')),el('p','',t('hero')),
+    el('h1','',t('climb')),el('p','',t(ctx.review?'heroCV':'hero')),
     el('div','row facts',el('span','',icon('question'),t('rounds',{n:cfg.rounds})),
       el('span','',icon('clock'),t('time',{n:cfg.answer/1000})),el('span','',icon('climb'),t('top',{n:totals([]).max*cfg.meters}))),
     el('div','row options',daily,practice),
