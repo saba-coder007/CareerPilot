@@ -102,7 +102,7 @@ export async function boot(load,defaultPage='dashboard') {
     const [pack,packs]=await load(id)
     ctx.pack=pack
     ctx.bank=loadPack(pack,id)
-    ctx.drills=validate(packs).map(q=>({id:'drill-'+q.id,topic:q.topic,prompt:q.prompt,drill:true,
+    ctx.drills=validate(packs).map(q=>({id:'drill-'+q.id,topic:q.topic,prompt:q.prompt,drill:true,mistakes:q.mistakes,
       answers:[{text:q.answer,aliases:q.aliases,note:q.note,tier:cfg.tiers[q.tier].id}]}))
     ctx.all=[...ctx.bank,...ctx.drills]
     ctx.byId=new Map(ctx.all.map(q=>[q.id,q]))
