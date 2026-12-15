@@ -1,5 +1,7 @@
 # Privacy
 
+CV results, manually entered LeetCode counts, optional username and friend entries are kept in page memory until refresh. Saved game history supplies the personal rankings and topic trends. Copying a daily result includes the question pack ID, date and score tiers, without CV details or usernames.
+
 CareerPilot is built to keep your data on your side.
 
 ## Public demo (GitHub Pages)

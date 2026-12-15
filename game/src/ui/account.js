@@ -17,6 +17,7 @@ export function accountControl(ctx,page) {
   const logout=button(t('logout'),()=>{
     ctx.previewUser=false
     ctx.cv=''
+    ctx.cvFile=ctx.review=ctx.role=ctx.leetcode=ctx.friends=null
     location.hash='login'
   },'link')
   menu.append(trigger,el('div','account-list',el('strong','','Saba · '+t('demo')),

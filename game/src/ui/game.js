@@ -4,6 +4,7 @@ import {ease,climbTime,totals} from '../engine/scoring.js'
 import {countdown} from '../engine/timer.js'
 import {remaining} from '../engine/daily.js'
 import {focusDrills} from '../engine/focus.js'
+import {practiceButton} from './insights.js'
 
 export function gameHome(ctx) {
   const left=remaining(ctx.data,Date.now())
@@ -32,11 +33,11 @@ export function gameHome(ctx) {
       el('span','',icon('clock'),t('time',{n:cfg.answer/1000})),el('span','',icon('climb'),t('top',{n:totals([]).max*cfg.meters}))),
     el('div','row options',daily,practice),
     el('small','',left?t('remaining',{n:left,max:cfg.tries}):t('reset')),
-    drills,guide)
+    el('div','row wrap drill-options',practiceButton(ctx),drills),guide)
   if(!ctx.pack.reviewed) panel.append(el('small','pack-note',t('packLabel')))
   if(running) return play(ctx)
   return el('section','basecamp',ctx.land('home').canvas,panel,
-    el('div','row utility',link('history','light',icon('book'),t('history')),ctx.volume()))
+    el('div','row utility',link('leaderboard','tool',icon('trophy'),el('span','sr',t('leaderboard'))),link('history','light',icon('book'),t('history')),ctx.volume()))
 }
 
 function play(ctx) {

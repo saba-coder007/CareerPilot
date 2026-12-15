@@ -127,7 +127,7 @@ export function cvPage(ctx) {
       if(ctx.current(box)) ctx.draw()
     }catch(error) {
       status.className='cv-status warning'
-      status.textContent=problem(error)
+      status.textContent=error.status===503?t('reviewUnavailable'):problem(error)
     }finally {
       ctx.busy=false
       analyze.disabled=!ctx.cvFile
@@ -244,7 +244,7 @@ export function dashboard(ctx) {
   const streak=el('section','panel streak',el('h2','',icon('flame'),t('streak')),
     el('strong','big',days(info.streak)),el('p','',t(info.week.at(-1).done?'doneToday':'streakTip')),week,
     el('div','row best',icon('trophy'),t('best'),el('b','',days(info.best))))
-  const recent=el('section','panel recent',el('div','row between',el('h2','',icon('flag'),t('bestScore')),link('history','link',t('history'),icon('arrow'))),
+  const recent=el('section','panel recent',el('div','row between wrap',el('h2','',icon('flag'),t('bestScore')),link('leaderboard','link',icon('trophy'),t('leaderboard'))),
     el('strong','big',best+' / '+summary({results:[]}).max),el('small','',t('daily')+' · '+meters(best*cfg.meters)))
   const last=state.history.at(0)
   if(last) recent.append(button(last.day+' · '+t(last.mode)+' · '+summary(last).score+'/'+summary(last).max,()=>ctx.report(last),'link'))

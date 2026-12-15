@@ -4,6 +4,16 @@ Helps CS/AI juniors in Georgia (especially Tbilisi) get noticed and prepare for 
 
 > Status: early development (v0.1.0 MVP in progress).
 
+## Skill Insights and practice
+
+CV Analyzer uses the existing backend review only. There is no local scan fallback. **Skill Insights** also works without a CV.
+
+Choose a target role and add LeetCode solved counts manually or try the labeled sample. The optional username is a label only. CV data and manual counts clear on page refresh. A skill missing from the CV review is not proof of a knowledge gap.
+
+The dashboard tracks first-try accuracy over the last ten completed climbs. After six attempts at a topic it compares the latest three with the previous three. Personalized drills aim for four questions below 60% accuracy, two developing questions and one retention question (80% or higher with at least three attempts). Fresh questions and untested topics fill gaps. These drills do not spend daily attempts.
+
+The trophy opens local leaderboards for daily bests and recent practice and drill results. For a same-day comparison use **Copy result** on a completed daily report and paste the shared text into **Friends**. The code contains the pack, date and seven score tiers. Friend results are unverified, clear on refresh and never go to a public board.
+
 ## What it does
 
 Everything starts from the CV you upload, on one address (one browser tab):
