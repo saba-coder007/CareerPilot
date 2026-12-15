@@ -12,15 +12,7 @@ Helps CS/AI juniors in Georgia (especially Tbilisi) get noticed and prepare for 
 
 ## Quick start
 
-The frontend demo uses sample data. With Node.js 24 and npm installed, run these commands from the project root.
-
-```sh
-cd app/ui
-npm ci
-npm run dev
-```
-
-Open the local address printed by Vite. Run `npm run build` in the same directory to type-check and build the UI.
+_Coming in Phase 1._
 
 ## Privacy
 
