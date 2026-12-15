@@ -65,7 +65,7 @@ def test_new_json_fields_fall_back_to_old_ones():
 
     review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
     assert "responseFormat" in calls[0]
-    assert calls[0]["thinkingConfig"] == {"thinkingLevel": "low"}
+    assert calls[0]["thinkingConfig"] == {"thinkingLevel": "minimal"}
     assert "thinkingConfig" not in calls[1]
     assert calls[1]["responseMimeType"] == "application/json"
 
@@ -113,6 +113,22 @@ def test_thinking_level_only_for_gemini_3(monkeypatch):
     assert review_module.thinking_config() == {}
     monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
     assert review_module.thinking_config() == {"thinkingConfig": {"thinkingLevel": "low"}}
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    assert review_module.thinking_config() == {"thinkingConfig": {"thinkingLevel": "minimal"}}
+
+
+def test_missing_model_moves_on_to_backup_at_once():
+    urls = []
+
+    def fake_post(url, payload, key):
+        urls.append(url)
+        if review_module.BACKUP_MODEL not in url:
+            raise review_module.ModelMissing("missing")
+        return gemini_answer(GOOD)
+
+    review = review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
+    assert len(urls) == 2  # no second try of a model that does not exist
+    assert review.model == review_module.BACKUP_MODEL
 
 
 def test_busy_gemini_retries_then_uses_backup_model(monkeypatch):

@@ -8,6 +8,7 @@ import {gameHome} from './game.js'
 import {logbook,report} from './reports.js'
 import {dashboard,jobs,cvPage} from './career.js'
 import {accountPages,accountPage,accountControl} from './account.js'
+import {authConfig,currentUser,pull,push,richer,deleteAccount} from '../engine/cloud.js'
 
 const defaults=()=>({language:'en',reduce:false,large:false,muted:false,saved:[]})
 const prefsKey='cp:settings'
@@ -81,7 +82,8 @@ function navigation(ctx,page) {
     link('settings','tool',icon('settings'),el('span','sr',t('settings'))))
   const auth=accountPages.includes(page)
   if(auth) actions.replaceChildren(language)
-  actions.append(accountControl(ctx,page))
+  const account=accountControl(ctx,page)
+  if(account) actions.append(account)
   return el('header',auth?'site-header auth-header':'site-header',el('div','row container',logo,auth?null:nav,actions))
 }
 
@@ -133,9 +135,17 @@ export async function boot(load,defaultPage='dashboard') {
     const stored=JSON.parse(localStorage.getItem(prefsKey))
     if(validPrefs(stored)) ctx.settings=stored
   }catch{ctx.warn('temporary')}
+  // Signed-in users: send the newest progress to the server, at most once per second.
+  let pushTimer
+  ctx.queuePush=()=>{
+    if(!ctx.user) return
+    clearTimeout(pushTimer)
+    pushTimer=setTimeout(()=>push({data:ctx.data,settings:ctx.settings}).catch(()=>ctx.warn('syncFailed')),1000)
+  }
   ctx.saveSettings=()=>{
     try {localStorage.setItem(prefsKey,JSON.stringify(ctx.settings))}
     catch{ctx.warn('temporary')}
+    ctx.queuePush()
   }
   ctx.change=(operation,after)=>{
     const apply=()=>{
@@ -144,12 +154,16 @@ export async function boot(load,defaultPage='dashboard') {
         try{localStorage.setItem(key,JSON.stringify(ctx.data))}
         catch {offline=true;ctx.warn('temporary')}
       }
+      ctx.queuePush()
       after()
     }
     if(navigator.locks) return navigator.locks.request(key,apply)
     apply()
   }
   ctx.erase=()=>{
+    // Signed in: also delete the account and its saved progress on the server.
+    if(ctx.user) deleteAccount().catch(()=>ctx.warn('syncFailed'))
+    ctx.user=null
     try {
       localStorage.removeItem(key)
       localStorage.removeItem(prefsKey)
@@ -163,9 +177,25 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.cvFile=null
     ctx.review=null
     ctx.role=null
-    ctx.previewUser=false
     ctx.draw()
   }
+  // After sign-in: keep whichever save has more progress, then keep both in step.
+  ctx.afterSignIn=async()=>{
+    let remote=null
+    try {remote=await pull()}catch {return}
+    if(remote?.data && goodSave(remote.data,ctx.all) && richer(ctx.data,remote.data)==='remote') {
+      if(validPrefs(remote.settings)) {
+        ctx.settings=remote.settings
+        try {localStorage.setItem(prefsKey,JSON.stringify(ctx.settings))}catch{ctx.warn('temporary')}
+      }
+      await ctx.change(()=>remote.data,()=>{})
+    } else {
+      await push({data:ctx.data,settings:ctx.settings}).catch(()=>ctx.warn('syncFailed'))
+    }
+  }
+  ctx.authClient=await authConfig()
+  ctx.user=ctx.authClient?await currentUser():null
+  if(ctx.user) await ctx.afterSignIn()
   ctx.apply=()=>{
     document.documentElement.lang=ctx.settings.language
     document.documentElement.classList.toggle('large',ctx.settings.large)

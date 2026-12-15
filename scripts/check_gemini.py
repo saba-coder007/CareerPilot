@@ -29,15 +29,15 @@ BSc Computer Science, Example University, 2021-2025
 Skills: Python, SQL, Excel, Power BI, Git"""
 
 
-def try_review() -> int:
+def try_review(lang: str) -> int:
     print("Sending a short fictional CV for review...", flush=True)
     started = time.monotonic()
     try:
-        review = review_cv(FICTIONAL_CV, "en")
+        review = review_cv(FICTIONAL_CV, lang)
     except AIUnavailable as exc:
         print(f"FAIL after {time.monotonic() - started:.1f} s: {exc}")
         return 1
-    print(f"OK: review in {time.monotonic() - started:.1f} s. Score {review.score}.")
+    print(f"OK: review in {time.monotonic() - started:.1f} s by {review.model}. Score {review.score}.")
     print(f"   {len(review.strengths)} strengths, {len(review.fixes)} fixes, roles: {review.roles}")
     return 0
 
@@ -45,6 +45,7 @@ def try_review() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check the Gemini connection.")
     parser.add_argument("--review", action="store_true", help="also time one fictional review")
+    parser.add_argument("--lang", choices=["en", "ka"], default="en", help="review language")
     args = parser.parse_args()
     key = load_api_key()
     print(f"Python: {sys.version.split()[0]}, OpenSSL: {ssl.OPENSSL_VERSION}")
@@ -79,7 +80,7 @@ def main() -> int:
     for name in names:
         if "flash" in name or "hydrogen" in name:
             print("  ", name)
-    return try_review() if args.review else 0
+    return try_review(args.lang) if args.review else 0
 
 
 if __name__ == "__main__":

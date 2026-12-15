@@ -1,26 +1,24 @@
-import {button,el,icon,link,t} from './elements.js'
+import {button,el,link,t} from './elements.js'
+import {loadGoogle,signIn,signOut} from '../engine/cloud.js'
 
-export const accountPages=['login','register','recover']
-const example='saba@example.com'
-
-// Preview only. The session lasts until refresh and never contains form data.
-function enter(ctx) {
-  ctx.previewUser=true
-  location.hash='dashboard'
-}
+// Real "Sign in with Google" (Google Identity Services). CareerPilot never sees a password.
+// Signing in saves streaks, climb history and settings on the CareerPilot server on this computer.
+export const accountPages=['login']
 
 export function accountControl(ctx,page) {
-  if(accountPages.includes(page)) return link('dashboard','link account-back',icon('back'),t('dashboard'))
-  if(!ctx.previewUser) return link('login','primary sign-in',t('login'))
+  if(page==='login' || !ctx.authClient) return null
+  if(!ctx.user) return link('login','primary sign-in',t('login'))
   const menu=el('details','account-menu')
-  const trigger=el('summary','avatar','S',el('span','sr',t('profile')))
-  const logout=button(t('logout'),()=>{
-    ctx.previewUser=false
-    ctx.cv=''
-    location.hash='login'
+  const trigger=el('summary','avatar',ctx.user.name.slice(0,1).toUpperCase(),el('span','sr',t('profile')))
+  const logout=button(t('logout'),async()=>{
+    try {await signOut()}catch {/* the cookie is cleared anyway on the next visit */}
+    window.google?.accounts?.id?.disableAutoSelect()
+    ctx.user=null
+    location.hash='dashboard'
+    ctx.draw()
   },'link')
-  menu.append(trigger,el('div','account-list',el('strong','','Saba · '+t('demo')),
-    el('small','',example),link('history','link',t('myProgress')),link('settings','link',t('settings')),logout))
+  menu.append(trigger,el('div','account-list',el('strong','',ctx.user.name),el('small','',ctx.user.email),
+    el('small','synced',t('synced')),link('history','link',t('myProgress')),link('settings','link',t('settings')),logout))
   menu.onfocusout=e=>{if(!menu.contains(e.relatedTarget)) menu.open=false}
   menu.onkeydown=e=>{
     if(e.key==='Escape' && menu.open) {
@@ -32,54 +30,47 @@ export function accountControl(ctx,page) {
   return menu
 }
 
-function field(label,type,value) {
-  const input=el('input')
-  input.type=type
-  input.required=true
-  input.autocomplete='off'
-  input.value=value
-  input.id='account-'+type
-  const caption=el('label','',t(label))
-  caption.htmlFor=input.id
-  const box=el('div','account-input row',input)
-  if(type==='password') {
-    input.minLength=8
-    const toggle=button(t('showPassword'),()=>{
-      const show=input.type==='password'
-      input.type=show?'text':'password'
-      toggle.textContent=t(show?'hidePassword':'showPassword')
-    },'link')
-    box.append(toggle)
-  }
-  return el('div','account-field',caption,box)
-}
-
-export function accountPage(ctx,page) {
-  const signup=page==='register', reset=page==='recover'
+export function accountPage(ctx) {
   const art=el('div','account-art',ctx.land('home').canvas,
     el('div','account-caption',el('strong','',t('accountHeading')),el('p','',t('accountCaption'))))
-  const form=el('form','account-form')
-  form.autocomplete='off'
-  form.append(el('div','row between wrap',el('h1','',t(page==='login'?'welcome':page)),
-    el('small','tag',t('demo'))),el('p','',t(reset?'resetInfo':'demoInfo')))
-  const back=link('login','link',icon('back'),t('backLogin'))
-  {
-    if(signup) form.append(field('fullName','text','Saba'))
-    form.append(field('emailAddress','email',example))
-    if(!reset) form.append(field('password','password','demo-only'))
-    if(page==='login') form.append(link('recover','link forgot',t('forgot')))
-    const submit=el('button','primary',t(reset?'resetButton':page),icon('arrow'))
-    submit.type='submit'
-    form.append(submit,reset?back:el('div','row wrap account-switch',
-      t(signup?'alreadyMember':'newMember'),link(signup?'login':'register','link',t(signup?'login':'register'))))
-    form.onsubmit=e=>{
-      e.preventDefault()
-      if(!reset) return enter(ctx)
-      const done=el('p','reset-result',t('resetResult'))
-      done.tabIndex=-1
-      form.replaceChildren(el('h1','',t('resetTitle')),done,back)
-      done.focus()
-    }
+  const status=el('p','cv-status')
+  status.setAttribute('role','status')
+  const slot=el('div','google-slot')
+  const panel=el('div','account-form',el('h1','',t('welcome')),el('p','',t('signInInfo')),slot,
+    el('small','privacy-note',t('signInPrivacy')),status,link('dashboard','link',t('later')))
+  if(ctx.user) {
+    location.hash='dashboard'
+  } else if(!ctx.authClient) {
+    status.textContent=t('signInOff')
+  } else {
+    loadGoogle().then(google=>{
+      if(!ctx.current(slot)) return
+      google.accounts.id.initialize({
+        client_id:ctx.authClient,
+        callback:async({credential})=>{
+          status.className='cv-status'
+          status.textContent=t('signingIn')
+          try {
+            ctx.user=await signIn(credential)
+            await ctx.afterSignIn()
+            location.hash='dashboard'
+            ctx.draw()
+          }catch(error) {
+            status.className='cv-status warning'
+            status.textContent=error.message && error.message!=='failed' ? error.message : t('signInFailed')
+          }
+        },
+        ux_mode:'popup',
+        context:'signin'
+      })
+      google.accounts.id.renderButton(slot,{
+        type:'standard',theme:'outline',size:'large',shape:'pill',text:'signin_with',
+        locale:document.documentElement.lang,width:300
+      })
+    }).catch(()=>{
+      status.className='cv-status warning'
+      status.textContent=t('signInNoGoogle')
+    })
   }
-  return el('section','account-shell panel',art,form)
+  return el('section','account-shell panel',art,panel)
 }

@@ -38,7 +38,8 @@ def test_game_and_its_files_are_served(client):
 
 
 def test_files_outside_the_allow_list_are_hidden(client):
-    for path in ("/.env", "/app/api/server.py", "/game/serve.py", "/requirements.txt", "/../x"):
+    for path in ("/.env", "/app/api/server.py", "/game/serve.py", "/requirements.txt", "/../x",
+                 "/data/careerpilot.db", "/data/session.key"):
         assert client.get(path).status_code == 404, path
 
 
