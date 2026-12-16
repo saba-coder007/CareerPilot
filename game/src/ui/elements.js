@@ -29,7 +29,7 @@ export function link(page,cls,...items) {
   a.href='#'+page
   return a
 }
-export const tier=id=>cfg.tiers.find(v=>v.id===id)
+export const tier=id=>id===cfg.dailyTier.id?cfg.dailyTier:cfg.tiers.find(v=>v.id===id)
 export const label=id=>tier(id).icon+' '+t(id)
 export const meters=n=>t('meters',{n:n.toLocaleString(document.documentElement.lang)})
 export function download(text,file,type) {

@@ -2,6 +2,11 @@ import cfg from '../config/theme.json' with { type: 'json' }
 
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: cfg.timezone })
 export const dayKey = now => calendar.format(now)
+const clock = new Intl.DateTimeFormat('en-GB',{timeZone:cfg.timezone,hour:'2-digit',hourCycle:'h23'})
+// Two question sets per calendar day. Tries, streaks and scores still use dayKey.
+export function questionWindow(now) {
+  return Date.parse(dayKey(now))/43200000 + Number(Number(clock.format(now))>=12)
+}
 export function resetAt(now) {
   const current = dayKey(now)
   let hi = now + 26 * 3600000

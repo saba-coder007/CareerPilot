@@ -3,12 +3,13 @@ import {roleList,roadmap} from '../engine/api.js'
 import {category,leetTopics,personalizedPool,rankings,skillRows,readScore} from '../engine/insights.js'
 import {dayKey} from '../engine/daily.js'
 import {launch} from '../engine/expedition.js'
+import {scoreMountains} from './scene.js'
 
 const target=ctx=>ctx.role??ctx.review?.roles[0]?.key??'backend_developer'
 const analyze=(ctx,data)=>skillRows(ctx.all,data.history,ctx.review?.skills??[],ctx.leetcode?.counts??{},
   target(ctx),ctx.requirements?.[target(ctx)])
 
-export function practiceButton(ctx) {
+function practiceButton(ctx) {
   if(ctx.data.run) return link('climb','primary',t('resume'),icon('arrow'))
   const play=button(t('adaptive'),()=>ctx.change(data=>{
     if(data.run) return data
@@ -191,6 +192,11 @@ function friendEntries(ctx,box,refresh) {
 }
 
 export function leaderboard(ctx) {
+  const best=rankings(ctx.data,'daily')[0]
+  const record=el('section','panel mountain-card summit-record',scoreMountains(),
+    el('h2','',icon('flag'),t('highestClimb')),
+    el('strong','big',meters((best?.score??0)*cfg.meters)),
+    el('small','',best?best.score+' '+t('points')+' · '+best.day:t('noScores')))
   const box=el('section','panel rank-list')
   const controls=el('div','row wrap rank-tabs')
   function show(mode) {
@@ -215,12 +221,12 @@ export function leaderboard(ctx) {
       box.append(row)
     })
   }
-  for(const mode of ['daily','practice','drill','friends']) {
+  for(const mode of ['daily','drill','friends']) {
     const tab=button(t(mode),()=>show(mode),'light')
     tab.dataset.mode=mode
     controls.append(tab)
   }
   show('daily')
   return el('div','reading insight-page',el('div','row between wrap',el('h1','',t('leaderboard')),link('history','link',icon('book'),t('history'))),
-    el('p','',t('localBoard')),controls,box)
+    record,el('p','',t('localBoard')),controls,box)
 }

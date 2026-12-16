@@ -48,7 +48,7 @@ function tower(c,x,y,s) {
 }
 
 // Render the distance, glacial ridge and foothills once per viewport size.
-function layer(w,h,i) {
+function layer(w,h,i,summit) {
   const buffer=document.createElement('canvas')
   buffer.width=w
   buffer.height=h
@@ -85,7 +85,7 @@ function layer(w,h,i) {
     const x=w*j/9
     peak(x,h*([.34,.48,.57][i]+rnd()*.13),Math.max(w,h)*(.16+rnd()*.09))
   }
-  if(i===1) peak(w*.64,h*(w<h?.32:.22),Math.min(Math.max(w*.39,h*.36),h*.84))
+  if(i===1) peak(summit?.x??w*.64,summit?.y??h*(w<h?.32:.22),Math.min(Math.max(w*.39,h*.36),h*.84))
   if(i===2) {
     for(let x=0;x<w;x+=5) {
       const y=h*(.76+.065*Math.sin(x/w*9-3)) +rnd()*6
@@ -100,6 +100,39 @@ function cloud(c,x,y,size) {
   for(const [dx,dy,w,h] of [[0,0,46,2],[6,-2,27,3],[12,-5,14,4],[17,-7,6,3],[39,-1,11,2],[54,2,9,1]]) {
     rect(c,art.cloud,x+dx*size,y+dy*size,w*size,h*size)
   }
+}
+
+// Scorecards need a still landscape, independent of the animated game canvas.
+export function scoreMountains() {
+  const canvas=el('canvas','score-mountains')
+  canvas.setAttribute('aria-hidden','true')
+  return canvas
+}
+
+export function paintScoreMountains(canvas) {
+  const w=Math.round(canvas.clientWidth/2), h=Math.round(canvas.clientHeight/2)
+  if(!w || !h) return
+  canvas.width=w
+  canvas.height=h
+  const c=canvas.getContext('2d')
+  const sky=c.createLinearGradient(0,0,0,h*.8)
+  sky.addColorStop(0,art.skies[0][0])
+  sky.addColorStop(1,art.skies[0][1])
+  c.fillStyle=sky
+  c.fillRect(0,0,w,h)
+  const compact=canvas.parentElement.classList.contains('recent')
+  const summit={x:Math.round(w*.78),y:Math.round(h*(compact?.44:.31))}
+  c.fillStyle=art.sun
+  c.beginPath()
+  c.arc(w*.59,h*(compact?.39:.26),Math.min(w*.045,h*.09),0,Math.PI*2)
+  c.fill()
+  cloud(c,w*.41,h*.36,.8)
+  cloud(c,w*.85,h*.2,.6)
+  for(let i=0;i<3;i++) c.drawImage(layer(w,h,i,summit),0,0)
+  const {x,y}=summit
+  const pole=Math.round(Math.min(h*(compact?.12:.18),w*.1))
+  rect(c,stone[0],x,y-pole,1,pole)
+  for(let j=1;j<pole*.78;j++) rect(c,art.player.r,x+j,y-pole+Math.sin(j*.42),1,pole*.4-j*.35)
 }
 
 export function scene(reduced,mode='home') {

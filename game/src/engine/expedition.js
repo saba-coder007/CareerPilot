@@ -1,5 +1,6 @@
 import cfg from '../config/theme.json' with {type:'json'}
-import { dayKey, remaining } from './daily.js'
+import { dayKey, questionWindow, remaining } from './daily.js'
+import {dailyRoute} from './challenge.js'
 import { resolveAnswer, misconception } from './match.js'
 import { normalize } from './normalize.js'
 import { totals } from './scoring.js'
@@ -48,46 +49,97 @@ export function loadPack(pack,id) {
 
 export { resolveAnswer }
 
-// A stable shuffle makes the day's route identical after a reload.
-export function route(bank,seed,seen={}) {
+// A topic question has one correct answer. Every topic mix can reach the summit.
+export function answersFor(q,mode) {
+  return q.drill && mode!=='drill'
+    ? q.answers.map(a=>({...a,tier:'peak'}))
+    : q.answers
+}
+
+function shuffle(ids,seed) {
   let n=2166136261
   for(const c of String(seed)) n=Math.imul(n^c.charCodeAt(0),16777619)
-  const ids=bank.map(q=>q.id)
   for(let i=ids.length-1;i>0;i--) {
     n=(Math.imul(n,1664525)+1013904223)>>>0
     const j=Math.floor(n/4294967296*(i+1))
     ;[ids[i],ids[j]]=[ids[j],ids[i]]
   }
-  // Preserve the shuffled order among questions of equal age.
+  return ids
+}
+export function route(bank,seed,seen={}) {
+  const ids=shuffle(bank.map(q=>q.id),seed)
   return ids.sort((a,b)=>(seen[a]??0)-(seen[b]??0)).slice(0,cfg.rounds)
 }
-export function startRun(bank,mode,now) {
+export const isChallenge=run=>/^cs-(?:drill-|basics-|systems-|theory-|ai-)/.test(run.ids?.[0])
+export const isQuiz=run=>isChallenge(run) || /^lang-/.test(run.ids[0])
+export const reachedSummit=run=>isChallenge(run) && run.results.length===cfg.dailyRounds &&
+  run.results.every(row=>row.status==='hit')
+export const choiceOrder=(q,run)=>shuffle([...q.choices],q.id+'/'+run.start)
+export const quizMoveMs=900
+const quizAnswer=(mode,now)=>({phase:'answer',until:mode==='practice'?Number.MAX_SAFE_INTEGER:now+cfg.answer})
+// Interleave the chosen topics. Each half-day takes the next seven cards
+// from a stable deck, so reloading can't reroll the daily questions.
+function topicRoute(bank,mode,now,seen) {
+  const daily=mode==='daily'
+  const topics=[...new Set(bank.map(q=>q.topic))].sort()
+  if(!daily) shuffle(topics,now)
+  const decks=topics.map(topic=>{
+    const cards=bank.filter(q=>q.topic===topic)
+    return daily?shuffle(cards.map(q=>q.id),topic):route(cards,now+topic,seen)
+  })
+  const offset=daily?questionWindow(now)*cfg.rounds:0
+  const ids=Array.from({length:cfg.rounds},(_,i)=>{
+    const index=offset+i
+    const deck=decks[index%decks.length]
+    return deck[Math.floor(index/decks.length)%deck.length]
+  })
+  return shuffle(ids,daily?questionWindow(now):now)
+}
+export function startRun(bank,mode,now,seen={}) {
   const day=dayKey(now)
-  return {day,mode,start:now,ids:route(bank,mode==='daily'?day:now),results:[],misses:0,...phase('preview',now)}
+  const quiz=Boolean(bank[0]?.choices)
+  const ids=bank[0]?.level?dailyRoute(bank,now):(quiz || bank[0]?.drill) && mode!=='drill'
+    ?topicRoute(bank,mode,now,seen)
+    :route(bank,mode==='daily'?questionWindow(now):now,seen)
+  const opening=quiz?quizAnswer(mode,now):phase('preview',now)
+  return {day,mode,start:now,ids,results:[],misses:0,...opening}
 }
 export function launch(state,bank,mode,now) {
   if (state.run || mode==='daily' && !remaining(state,now)) return state
-  const run=startRun(bank,mode,now)
-  if(mode==='drill') {
-    run.ids=route(bank,now,state.seen)
+  const run=startRun(bank,mode,now,state.seen)
+  if(!isChallenge(run) && (bank[0]?.drill || bank[0]?.choices)) {
     const seen={...state.seen}
     for(const id of run.ids) seen[id]=now
-    return {...state,run,seen}
+    state={...state,seen}
   }
   if (mode!=='daily') return {...state,run}
   const d=state.days[run.day]??{used:0}
   return {...state,run,days:{...state.days,[run.day]:{...d,used:d.used+1}}}
 }
-export const summary=run=>totals(run.results.map(r=>r.tier))
-function record(run,now,answer,status) {
+export const summary=run=>{
+  if(!isChallenge(run)) return totals(run.results.map(r=>r.tier))
+  const score=run.results.filter(row=>row.status==='hit').length*cfg.dailyTier.points
+  return {score,altitude:score*cfg.meters,max:cfg.dailyRounds*cfg.dailyTier.points}
+}
+function record(run,now,answer,status,wrong='') {
   const tier=answer?.tier??null
-  const row={tier,text:answer?.text??'',status,misses:run.misses}
-  return {...run,misses:0,results:[...run.results,row],...phase('climb',now,tier)}
+  const row={tier,text:answer?.text??wrong,status,misses:run.misses}
+  const motion=isQuiz(run)?{phase:'climb',until:now+quizMoveMs}:phase('climb',now,tier)
+  return {...run,misses:0,results:[...run.results,row],...motion}
+}
+export function nextQuestion(run,now) {
+  if(!isQuiz(run) || run.phase!=='badge') return run
+  return run.results.length===run.ids.length?{...run,phase:'done',until:now}:{...run,...quizAnswer(run.mode,now)}
 }
 export function tick(run,now) {
   let r=run
   while (r.phase!=='done' && now>=r.until) {
     if(r.phase==='answer') r=record(r,r.until,null,'timeout')
+    else if(isQuiz(r) && r.phase==='climb') {
+      const delay=isChallenge(r) && !r.results.at(-1).tier?8500:4000
+      r={...r,phase:'badge',until:r.mode==='practice'?Number.MAX_SAFE_INTEGER:r.until+delay}
+    }
+    else if(isQuiz(r) && r.phase==='badge') r=nextQuestion(r,r.until)
     else if(r.phase==='badge' && r.results.length===cfg.rounds) r={...r,phase:'done'}
     else {
       const next={preview:'answer',climb:'badge',badge:'preview'}[r.phase]
@@ -101,7 +153,12 @@ export function submit(run,bank,input,now,confirmation) {
   if (r.phase!=='answer' || run.results.length!==r.results.length) return {run:r,kind:'late'}
   if (input===null) return {run:record(r,now,null,'skip'),kind:'skip'}
   const q=bank.find(item=>item.id===r.ids[r.results.length])
-  const {kind,answer,spelling}=resolveAnswer(input,q.answers)
+  if(q.choices) {
+    if(!q.choices.includes(input)) return {run:r,kind:'miss'}
+    if(input!==q.answers[0].text) return {run:record(r,now,null,'wrong',input),kind:'wrong'}
+    return {run:record(r,now,q.answers[0],'hit'),kind:'hit'}
+  }
+  const {kind,answer,spelling}=resolveAnswer(input,answersFor(q,r.mode))
   if(kind==='miss' || (kind==='suggest' && misconception(input,q)!==null)) {
     return {run:{...r,misses:r.misses+1},kind:'miss'}
   }
@@ -116,26 +173,40 @@ export function finish(state,run) {
   }
   return {...state,days,run:null,history:[run,...state.history].slice(0,cfg.history)}
 }
+// Older quizzes could save the final button click just before writing the report.
+export function restoreSave(state,bank) {
+  if(goodSave(state,bank)) return state
+  const run=state?.run
+  if(run?.phase==='done' &&
+     goodSave({...state,run:null},bank) && goodSave({...state,run:null,history:[run]},bank)) {
+    return finish(state,run)
+  }
+  throw new SyntaxError('damaged')
+}
 export function goodSave(state,bank) {
-  const ids=new Set(bank.filter(q=>q.drill).map(q=>q.id))
+  const ids=new Set(bank.filter(q=>q.drill || q.choices).map(q=>q.id))
   const date=s=>typeof s==='string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   const validRun=(r,ended)=>{
+    const count=r && isChallenge(r)?cfg.dailyRounds:cfg.rounds
     if(!only(r,['day','mode','start','ids','results','misses','phase','until']) ||
        !date(r.day) || !['daily','practice','drill'].includes(r.mode) ||
        !Number.isSafeInteger(r.start) || !Number.isSafeInteger(r.until) || r.until<r.start ||
        !Number.isInteger(r.misses) || r.misses<0 || !Array.isArray(r.ids) ||
-       r.ids.length!==cfg.rounds || new Set(r.ids).size!==cfg.rounds ||
-       !Array.isArray(r.results) || r.results.length>cfg.rounds) return false
+       r.ids.length!==count || new Set(r.ids).size!==count ||
+       !Array.isArray(r.results) || r.results.length>count) return false
     const n=r.results.length
-    if(ended ? r.phase!=='done'||n!==cfg.rounds :
-      !(['preview','answer'].includes(r.phase) && n<cfg.rounds || ['climb','badge'].includes(r.phase) && n>0)) return false
+    if(ended ? r.phase!=='done'||n!==count :
+      !(['preview','answer'].includes(r.phase) && n<count || ['climb','badge'].includes(r.phase) && n>0)) return false
     return r.ids.every((id,i)=>{
       const q=bank.find(x=>x.id===id)
-      if(!q || Boolean(q.drill)!==(r.mode==='drill')) return false
+      if(isChallenge(r) ? r.mode!=='daily' || q?.level!==i+1 : q?.level) return false
+      if(!q || (r.mode==='drill' && !q.drill) || Boolean(q.choices)!==isQuiz(r) ||
+        Boolean(q.drill || q.choices)!==ids.has(r.ids[0])) return false
       if(i>=n) return true
       const a=r.results[i]
       return only(a,['text','tier','status','misses']) && Number.isInteger(a.misses) && a.misses>=0 &&
-        (a.status==='hit'?q.answers.some(b=>b.text===a.text && b.tier===a.tier):
+        (a.status==='hit'?answersFor(q,r.mode).some(b=>b.text===a.text && b.tier===a.tier):
+        a.status==='wrong'?q.choices?.includes(a.text) && a.text!==q.answers[0].text && a.tier===null:
         ['skip','timeout'].includes(a.status) && a.tier===null && a.text==='')
     })
   }
