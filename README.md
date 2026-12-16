@@ -26,6 +26,7 @@ Everything starts from the CV you upload, on one address (one browser tab):
 
 - **AI CV review:** upload a PDF or DOCX. Google Gemini gives a score, strengths, fixes and the roles that fit. On the same page, job search links for the chosen role open myjobs.ge and hr.ge (plain links, no scraping, not affiliated).
 - **Skill Insights:** pick the job you aim for. The AI coach shows which skills your CV already proves, what to strengthen and a learning roadmap in order, with free official links. If the AI is unavailable, the basic roadmap still shows.
+- **Mock Interview:** the AI asks 3 or 5 HR, technical or mixed questions from your CV and role. You answer in writing and get a 0-100 score (relevance, structure, evidence, depth, clarity) with tips for every answer. Two AI calls per interview. Backend: `POST /api/interview/start` and `POST /api/interview/feedback`.
 - **Interview Climb** has one Daily Climb with 14 increasingly difficult questions about CS and AI. Each round offers four choices and 25 seconds. Each hit earns 50 points and 350 m. A perfect 700 reaches the summit. Questions rotate at midnight and noon in Tbilisi. Five attempts reset at midnight.
 
 ## How it is built

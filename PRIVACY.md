@@ -31,6 +31,9 @@ CareerPilot is built to keep your data on your side.
 - The Skill Insights coach sends the same redacted CV text, the chosen role and your question to Gemini.
   Questions and earlier answers go through the same removal first. Plans and answers live only in server
   memory until the server stops. Do not write personal details in coach questions.
+- Mock Interview sends the redacted CV text, the chosen role and your written answers to Gemini. Answers go
+  through the same removal first and are not saved: only the questions already asked are kept in server
+  memory, so the next round asks different ones. Do not write personal details in your answers.
 
 ## Google sign-in and saved progress
 
