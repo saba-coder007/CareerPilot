@@ -59,20 +59,19 @@ function countUp(meter,score) {
 }
 
 /* While the AI reads the CV: a calm placeholder of the review with short CV tips. */
-const TIPS=5
-function thinkingPanel(ctx) {
+export function thinkingPanel(ctx,{parts=RUBRIC,title='aiThinking',hint='aiThinkingHint',tips=['tip1','tip2','tip3','tip4','tip5']}={}) {
   const bars=el('ul','plain-list rubric-list')
-  for(const part of RUBRIC) bars.append(el('li','',el('span','',t('rubric_'+part)),el('div','road-bar skel')))
-  let n=Math.floor(Math.random()*TIPS)
-  const tip=el('p','tip',t('tip'+(n+1)))
+  for(const part of parts) bars.append(el('li','',el('span','',t('rubric_'+part)),el('div','road-bar skel')))
+  let n=Math.floor(Math.random()*tips.length)
+  const tip=el('p','tip',t(tips[n]))
   const out=el('section','panel ai-review ai-thinking',
-    el('div','row',el('div','skel skel-ring'),el('div','',el('h2','',t('aiThinking')),el('p','muted',t('aiThinkingHint')))),
+    el('div','row',el('div','skel skel-ring'),el('div','',el('h2','',t(title)),el('p','muted',t(hint)))),
     bars,tip)
   out.setAttribute('aria-busy','true')
   const timer=setInterval(()=>{
     if(!ctx.busy || !out.isConnected) return clearInterval(timer)
-    n=(n+1)%TIPS
-    tip.textContent=t('tip'+(n+1))
+    n=(n+1)%tips.length
+    tip.textContent=t(tips[n])
   },5000)
   return out
 }
@@ -136,13 +135,13 @@ function reviewPanel(ctx) {
 const RUBRIC=['structure','impact','skills','clarity','readiness']
 
 // The score is the sum of five parts (0-20 each), so the user sees where points were lost.
-function rubricList(rubric) {
+export function rubricList(rubric,parts=RUBRIC) {
   const list=el('ul','plain-list rubric-list')
-  for(const part of RUBRIC) {
+  for(const part of parts) {
     const value=Number(rubric[part] ?? 0)
     const bar=el('div','road-bar',el('span'))
     bar.firstChild.style.setProperty('--done',String(value/20))
-    bar.firstChild.style.setProperty('--i',String(RUBRIC.indexOf(part)))
+    bar.firstChild.style.setProperty('--i',String(parts.indexOf(part)))
     list.append(el('li','',el('div','row between',el('span','',t('rubric_'+part)),el('b','',value+'/20')),bar))
   }
   return list
@@ -172,6 +171,7 @@ export function uploadPanel(ctx) {
   const choose=file=>{
     if(!file) return
     ctx.cvFile=file
+    ctx.interview=null
     name.textContent=file.name
     analyze.disabled=false
     status.textContent=''
@@ -345,7 +345,17 @@ export function dashboard(ctx) {
   return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',ctx.user?t('hello',{name:ctx.user.name}):t('guestHello')),
     el('p','',t(ctx.review?'subtitleCV':'subtitle'))),
     el('time','row',icon('calendar'),date)),
-    el('div','grid dash-grid',hero,streak,scoreCard(ctx),jobsCard(ctx),recent))
+    el('div','grid dash-grid',hero,streak,scoreCard(ctx),jobsCard(ctx),recent,interviewCard(ctx,now)))
+}
+
+function interviewCard(ctx,now) {
+  const last=ctx.sampleInterview || ctx.settings.lastInterview
+  if(!last || !Number.isInteger(last.score) || !Number.isFinite(last.date)) return null
+  const days=(Date.parse(dayKey(last.date))-Date.parse(dayKey(now)))/86400000
+  const date=new Intl.RelativeTimeFormat(lang(),{numeric:'auto'}).format(days,'day')
+  return el('section','panel need-cv',el('h2','',icon('interview'),t('interview')),
+    el('p','',t(ctx.sampleInterview?'miLastDemo':'miLast',{score:last.score,date})),
+    link('interview','light',t('miOpen'),icon('arrow')))
 }
 
 /* While the AI works, count the seconds so the wait feels alive. */

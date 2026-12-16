@@ -11,6 +11,7 @@ import {logbook,report} from './reports.js'
 import {dashboard,cvPage} from './career.js'
 import {accountPages,accountPage,accountControl} from './account.js'
 import {insights,leaderboard} from './insights.js'
+import {interview} from './interview.js'
 import {authConfig,currentUser,pull,push,richer,deleteAccount} from '../engine/cloud.js'
 
 const defaults=()=>({language:'en',reduce:false,large:false,muted:false,saved:[]})
@@ -69,7 +70,7 @@ function preferences(ctx) {
 function navigation(ctx,page) {
   const nav=el('nav')
   nav.setAttribute('aria-label',t('nav'))
-  for(const id of ['dashboard','cv','insights','climb']) {
+  for(const id of ['dashboard','cv','insights','interview','climb']) {
     const a=link(id,'',icon(id),el('span','',t(id)))
     if(id===(['jobs','saved'].includes(page)?'cv':page)) a.setAttribute('aria-current','page')
     nav.append(a)
@@ -178,6 +179,8 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.selected=null
     ctx.cv=''
     ctx.cvFile=null
+    ctx.interview=null
+    ctx.sampleInterview=null
     ctx.review=null
     ctx.role=null
     ctx.leetcode=null
@@ -246,7 +249,7 @@ export async function boot(load,defaultPage='dashboard') {
     const playing=page==='climb' && ctx.data.run
     const auth=accountPages.includes(page)
     const content=auth?accountPage(ctx,page):page==='climb'?gameHome(ctx):page==='cv'||page==='jobs'||page==='saved'?cvPage(ctx):
-      page==='insights'?insights(ctx):page==='leaderboard'?leaderboard(ctx):
+      page==='insights'?insights(ctx):page==='interview'?interview(ctx):page==='leaderboard'?leaderboard(ctx):
       page==='settings'?preferences(ctx):
       page==='history'?logbook(ctx):page==='report' && ctx.data.history.length?
         report(ctx,ctx.selected??ctx.data.history[0]):dashboard(ctx)
@@ -254,7 +257,7 @@ export async function boot(load,defaultPage='dashboard') {
     if(!playing) root.append(navigation(ctx,page))
     root.append(el('main',page==='climb'?'game':auth?'container account-page':'container',content))
     for(const canvas of root.querySelectorAll('.score-mountains')) scoreCards.observe(canvas)
-    document.title=(page==='report'?t('result'):auth || ['cv','settings','climb','history','insights','leaderboard'].includes(page)?t(page):['jobs','saved'].includes(page)?t('cv'):t('dashboard'))+' · '+t('brand')
+    document.title=(page==='report'?t('result'):auth || ['cv','settings','climb','history','insights','interview','leaderboard'].includes(page)?t(page):['jobs','saved'].includes(page)?t('cv'):t('dashboard'))+' · '+t('brand')
     window.scrollTo(0,0)
     landscape?.start()
     ctx.tick?.()
