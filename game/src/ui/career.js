@@ -349,12 +349,12 @@ export function dashboard(ctx) {
 }
 
 function interviewCard(ctx,now) {
-  const last=ctx.sampleInterview || ctx.settings.lastInterview
+  const last=ctx.settings.lastInterview
   if(!last || !Number.isInteger(last.score) || !Number.isFinite(last.date)) return null
   const days=(Date.parse(dayKey(last.date))-Date.parse(dayKey(now)))/86400000
   const date=new Intl.RelativeTimeFormat(lang(),{numeric:'auto'}).format(days,'day')
   return el('section','panel need-cv',el('h2','',icon('interview'),t('interview')),
-    el('p','',t(ctx.sampleInterview?'miLastDemo':'miLast',{score:last.score,date})),
+    el('p','',t('miLast',{score:last.score,date})),
     link('interview','light',t('miOpen'),icon('arrow')))
 }
 

@@ -15,7 +15,6 @@ export function accountControl(ctx,page) {
     window.google?.accounts?.id?.disableAutoSelect()
     ctx.user=null
     ctx.interview=null
-    ctx.sampleInterview=null
     ctx.cvFile=ctx.review=ctx.role=ctx.leetcode=ctx.friends=null
     location.hash='dashboard'
     ctx.draw()
