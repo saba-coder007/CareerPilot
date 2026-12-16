@@ -1,10 +1,10 @@
 export function setup(role) {
-  return {phase:'setup',role:role??'',level:'mixed',count:5,timed:false}
+  return {phase:'setup',role:role??'',kind:'mixed',level:'mixed',count:5,timed:false}
 }
 
 export function ready(state) {
   return state.phase==='setup' && Boolean(state.role) && ['mixed','basic','deep'].includes(state.level)
-    && [3,5].includes(state.count) && typeof state.timed==='boolean'
+    && ['hr','tech','mixed'].includes(state.kind) && [3,5].includes(state.count) && typeof state.timed==='boolean'
 }
 
 export const answerLength=text=>Array.from(text.trim()).length
@@ -27,11 +27,16 @@ export function timeLeft(deadline,now) {
 }
 
 export function ask(state,questions,now) {
-  if(!Array.isArray(questions) || questions.length!==state.count ||
-    !questions.every(q=>q?.kind==='tech' && typeof q.id==='string' && q.id &&
+  if(!Array.isArray(questions) || !questions.length || questions.length>state.count ||
+    !questions.every(q=>['hr','tech'].includes(q?.kind) && typeof q.id==='string' && q.id &&
       typeof q.text==='string' && q.text.trim() && typeof q.tip==='string') ||
     new Set(questions.map(q=>q.id)).size!==questions.length) throw Error('failed')
-  return {...state,phase:'asking',questions,qa:[],draft:'',deadline:now+120000}
+  return {...state,phase:'asking',requestedCount:state.count,count:questions.length,questions,qa:[],draft:'',deadline:now+120000}
+}
+
+export function restart(state) {
+  const {role,roleLabel,kind,level,timed,local,questions,requestedCount}=state
+  return {...setup(role),roleLabel,kind,level,timed,local,questions,count:requestedCount}
 }
 
 export function submit(state,skip,now) {

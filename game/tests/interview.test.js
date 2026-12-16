@@ -1,13 +1,43 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {setup,ready,ask,submit,validAnswer,answerLength,timeLeft} from '../src/engine/interview.js'
+import {setup,ready,ask,restart,submit,validAnswer,answerLength,timeLeft} from '../src/engine/interview.js'
+
+test('a single HR question is valid even when more were requested',()=>{
+  const question={id:'q1',kind:'hr',text:'How do you handle conflicting priorities?',tip:''}
+  const state=ask({...setup('dev'),kind:'hr'},[question],0)
+  assert.equal(state.count,1)
+  assert.equal(submit(state,true,1).phase,'waiting')
+  assert.equal(restart(state).kind,'hr')
+})
+
+test('four mixed questions complete a five-question request and retry asks for five',()=>{
+  const s=setup('dev')
+  const questions=sampleQuestions('en','mixed',4)
+  questions[0].kind='hr'
+  let state=ask(s,questions,0)
+  assert.equal(state.count,4)
+  for(let i=0;i<4;i++) {
+    assert.equal(state.phase,'asking')
+    state=submit(state,true,i)
+  }
+  assert.equal(state.phase,'waiting')
+  const retry=restart(state)
+  assert.ok(ready(retry))
+  assert.equal(retry.count,5)
+  assert.equal(retry.qa,undefined)
+})
+
+test('empty and oversized question lists are rejected',()=>{
+  const s={...setup('dev'),count:3}
+  assert.throws(()=>ask(s,[],0))
+  assert.throws(()=>ask(s,sampleQuestions('en','mixed',4),0))
+})
 
 test('answer validation, skips, timeouts and final submission',()=>{
   const s={...setup('dev'),count:3}
   const questions=sampleQuestions('en','mixed',3)
-  assert.throws(()=>ask(s,[],0))
   assert.throws(()=>ask(s,questions.map(q=>({...q,id:'x'})),0))
-  assert.throws(()=>ask(s,questions.map(q=>({...q,kind:'hr'})),0))
+  assert.throws(()=>ask(s,questions.map(q=>({...q,kind:'unknown'})),0))
   const first=ask(s,questions,0)
   assert.equal(timeLeft(first.deadline,0),'2:00')
   assert.equal(timeLeft(first.deadline,119999),'0:01')
@@ -80,7 +110,7 @@ test('a report must cover submitted IDs with bounded scores and plain text',asyn
   assert.equal(report.answers[1].better,ka.scenarioA2)
   assert.equal(report.answers[2].better,ka.miA34)
   for(const change of [{score:101},{parts:{...report.parts,clarity:-1}},{answers:[]},
-    {answers:[report.answers[0],report.answers[0]]},{summary:{}},{next_steps:[false]}])
+    {answers:[report.answers[0],report.answers[0],report.answers[2]]},{summary:{}},{next_steps:[false]}])
     assert.equal(validReport({...report,...change},qa),false)
 })
 
@@ -102,7 +132,9 @@ test('all 34 technical prompts have bilingual outlines, and retries rotate the s
 test('setup reuses the target role and validates the available choices',()=>{
   assert.equal(ready(setup()),false)
   const s=setup('developer')
-  assert.deepEqual(s,{phase:'setup',role:'developer',level:'mixed',count:5,timed:false})
+  assert.deepEqual(s,{phase:'setup',role:'developer',kind:'mixed',level:'mixed',count:5,timed:false})
+  for(const kind of ['tech','hr']) assert.ok(ready({...s,kind}))
+  assert.equal(ready({...s,kind:'invalid'}),false)
   assert.ok(ready(s))
   for(const level of ['deep','basic']) assert.ok(ready({...s,level,count:3,timed:true}))
   for(const change of [{phase:'asking'},{level:'other'},{count:4},{timed:1}])

@@ -180,7 +180,6 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.cv=''
     ctx.cvFile=null
     ctx.interview=null
-    ctx.sampleInterview=null
     ctx.review=null
     ctx.role=null
     ctx.leetcode=null

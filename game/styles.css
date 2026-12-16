@@ -348,6 +348,8 @@ dialog p { margin-bottom:20px }
   .mi-options:has(label:nth-of-type(3)) label { flex:1 1 auto }
   .mi-page .ai-review>.row { flex-direction:column; align-items:flex-start }
   .mi-editor>.row:last-child { flex-direction:column-reverse; gap:16px }
+  .mi-editor>.row:last-child:has([role=alert]) { flex-direction:column }
+  .mi-editor [role=alert]+.row button { flex:auto }
   .mi-editor>.row:last-child .row,.mi-stack>.row.wrap>.primary,.mi-stack>.row.wrap>.light { width:100% }
   .mi-editor .primary { flex:1 }
   .mi-options span { font-size:.82rem }
