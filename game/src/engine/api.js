@@ -1,5 +1,5 @@
 // Calls to the CareerPilot backend (app/api/server.py) on the same address.
-// The CV file goes only to /api/cv/review. Nothing here is saved in localStorage.
+// Each request uses the current file in memory. Nothing here is saved in localStorage.
 
 async function call(path,options) {
   let response
@@ -63,4 +63,18 @@ export function roadmap(role,skills) {
 
 export function health() {
   return call('/api/health')
+}
+
+function interviewCall(path,file,role,lang,fields) {
+  const form=new FormData()
+  for(const [key,value] of Object.entries({file,role,lang,...fields})) form.append(key,value)
+  return call('/api/interview/'+path,{method:'POST',body:form})
+}
+
+export function startInterview(file,role,lang,kind,count) {
+  return interviewCall('start',file,role,lang,{kind,count})
+}
+
+export function interviewFeedback(file,role,lang,qa) {
+  return interviewCall('feedback',file,role,lang,{qa:JSON.stringify(qa)})
 }

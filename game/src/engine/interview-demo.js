@@ -25,3 +25,16 @@ export async function demoStart(lang,state) {
   const previous=state.questions?.map(q=>q.id)
   return {questions:sampleQuestions(lang,state.level,state.count,previous),model:'demo',seconds:1.25}
 }
+
+// Illustrative numbers only. No keyword matching or grading of technical correctness.
+export async function demoFeedback(lang,qa) {
+  await pause()
+  const words=copy(lang)
+  const fraction=qa.filter(pair=>pair.answer).length/qa.length
+  const scale=n=>Math.round(n*fraction)
+  const parts={relevance:scale(16),structure:scale(15),evidence:scale(12),depth:scale(14),clarity:scale(17)}
+  return {parts,score:Object.values(parts).reduce((a,b)=>a+b,0),model:'demo',seconds:1.25,
+    summary:words.miDemoSummary,answers:qa.map(({id,answer})=>({
+      id,good:answer?words.miWritten:words.skipLabel,improve:words.miCompare,better:words['miA'+id]
+    })),next_steps:[words.miTip1,words.miTip2]}
+}
