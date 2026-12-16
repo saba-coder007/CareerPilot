@@ -59,9 +59,9 @@ function countUp(meter,score) {
 }
 
 /* While the AI reads the CV: a calm placeholder of the review with short CV tips. */
-export function thinkingPanel(ctx,{parts=RUBRIC,title='aiThinking',hint='aiThinkingHint',tips=['tip1','tip2','tip3','tip4','tip5']}={}) {
+export function thinkingPanel(ctx,{parts=RUBRIC,prefix='rubric_',title='aiThinking',hint='aiThinkingHint',tips=['tip1','tip2','tip3','tip4','tip5']}={}) {
   const bars=el('ul','plain-list rubric-list')
-  for(const part of parts) bars.append(el('li','',el('span','',t('rubric_'+part)),el('div','road-bar skel')))
+  for(const part of parts) bars.append(el('li','',el('span','',t(prefix+part)),el('div','road-bar skel')))
   let n=Math.floor(Math.random()*tips.length)
   const tip=el('p','tip',t(tips[n]))
   const out=el('section','panel ai-review ai-thinking',
@@ -135,14 +135,14 @@ function reviewPanel(ctx) {
 const RUBRIC=['structure','impact','skills','clarity','readiness']
 
 // The score is the sum of five parts (0-20 each), so the user sees where points were lost.
-export function rubricList(rubric,parts=RUBRIC) {
+export function rubricList(rubric,parts=RUBRIC,prefix='rubric_') {
   const list=el('ul','plain-list rubric-list')
   for(const part of parts) {
     const value=Number(rubric[part] ?? 0)
     const bar=el('div','road-bar',el('span'))
     bar.firstChild.style.setProperty('--done',String(value/20))
     bar.firstChild.style.setProperty('--i',String(parts.indexOf(part)))
-    list.append(el('li','',el('div','row between',el('span','',t('rubric_'+part)),el('b','',value+'/20')),bar))
+    list.append(el('li','',el('div','row between',el('span','',t(prefix+part)),el('b','',value+'/20')),bar))
   }
   return list
 }

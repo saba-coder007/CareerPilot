@@ -112,9 +112,15 @@ export function interview(ctx) {
     page.append(preferences(ctx,state,page,badge))
   }
   else if(state.phase==='asking') page.append(conversation(state),editor(ctx,state))
-  else if(state.phase==='retry') page.append(conversation(state),button(t('tryAgain'),()=>finish(ctx,state),'primary'))
+  else if(state.phase==='retry') page.append(conversation(state),el('div','row wrap',
+    state.error?.status===400?null:button(t('tryAgain'),()=>finish(ctx,state),'primary'),
+    button(t('miStartOver'),()=>show(ctx,restart(state)),state.error?.status===400?'primary':'light')))
+  else if(state.phase==='empty') page.append(conversation(state),el('section','panel mi-stack',
+    el('p','',t('miAllSkipped')),el('div','row wrap',
+      button(t('miStartOver'),()=>begin(ctx,restart(state)),'primary'),
+      button(t('miSettings'),()=>show(ctx,restart(state)),'link'))))
   else if(state.phase==='report') page.append(results(ctx,state))
-  else page.append(thinkingPanel({busy:true},{parts,title:state.phase==='starting'?'miStarting':'miWaiting',
+  else page.append(thinkingPanel({busy:true},{parts,prefix:'miPart_',title:state.phase==='starting'?'miStarting':'miWaiting',
     hint:'miWaitHint',tips:['miTip1','miTip2','miCompare']}))
   return page
 }
@@ -144,10 +150,11 @@ async function begin(ctx,state) {
   }
 }
 
+// '' when empty: append(null) would print the word "null" on the page
 function conversation(state) {
   const log=el('div','coach-chat')
   for(const pair of state.qa) log.append(el('p','chat-a',pair.question),el('p','chat-q',pair.answer||t('skipLabel')))
-  return state.qa.length?log:null
+  return state.qa.length?log:''
 }
 
 function editor(ctx,state) {
@@ -172,6 +179,7 @@ function editor(ctx,state) {
     if(ctx.interview!==state) return
     const next=submit(state,skip,Date.now())
     if(next.phase==='waiting') finish(ctx,next)
+    else if(next.phase==='empty') show(ctx,next)
     else if(next!==state) show(ctx,next,true)
   }
   const submitButton=button(t('miSend'),()=>send(false),'primary')
@@ -242,7 +250,7 @@ function results(ctx,state) {
   const summary=arrive(report,el('section','panel ai-review',
     state.local?el('p','note',t('miDemo')):null,
     el('div','row',gauge(report.score),el('div','',el('h2','',t('miReport')),el('p','',report.summary))),
-    rubricList(report.parts,parts)))
+    rubricList(report.parts,parts,'miPart_')))
   const cards=state.qa.map(({id,question,answer},i)=>{
     const item=report.answers.find(a=>a.id===id)
     const card=el('details','panel mi-answer',el('summary','',(i+1)+'. '+question),
