@@ -118,3 +118,31 @@ def test_roadmap_marks_known_skills(client):
     body = client.get("/api/roadmap?role=data_analyst&skills=sql&skills=python&skills=<b>").json()
     assert [step["skill"] for step in body["have"]] == ["sql", "python"]
     assert body["total"] == 6
+
+
+def test_cv_with_an_unreadable_page_is_not_scored(client, monkeypatch):
+    from io import BytesIO
+
+    from pypdf import PdfReader, PdfWriter
+
+    from app.cv import ocr
+
+    monkeypatch.setattr(ocr, "tesseract_cmd", lambda: None)
+    called = []
+    monkeypatch.setattr(server, "review_cv", lambda *args: called.append(args))
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)  # page 1: a "picture" with no text
+    for page in PdfReader(SAMPLE_PDF).pages:
+        writer.add_page(page)
+    buffer = BytesIO()
+    writer.write(buffer)
+    answer = client.post(
+        "/api/cv/review", files={"file": ("cv.pdf", buffer.getvalue(), "application/pdf")}
+    )
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == "unreadable_pages:noocr:1"
+    assert called == []  # no AI call for half a CV
+
+
+def test_health_reports_ocr(client):
+    assert set(client.get("/api/health").json()["ocr"]) == {"ready", "languages"}

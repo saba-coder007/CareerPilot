@@ -4,24 +4,29 @@ Helps CS/AI juniors in Georgia (especially Tbilisi) get noticed and prepare for 
 
 > Status: early development (v0.1.0 MVP in progress).
 
-## Skill Insights and practice
+## Skill Insights (AI skills coach)
 
-CV Analyzer uses the existing backend review only. There is no local scan fallback. **Skill Insights** also works without a CV.
+Skill Insights has three steps:
 
-Choose a target role and add LeetCode solved counts manually or try the labeled sample. The optional username is a label only. CV data and manual counts clear on page refresh. A skill missing from the CV review is not proof of a knowledge gap.
+1. **Your CV.** Upload it here or in AI CV review. The same file is used on every page.
+2. **The job you aim for.** Roles that fit your CV come first. Any other role can be picked from the list.
+3. **Your skills plan.** The AI coach sorts the key skills of that role into *already shown*, *make stronger* and *learn next, in order*. Each skill gets a short reason, up to three first steps, a practice project and one free official guide from [`app/roadmap/plan.py`](app/roadmap/plan.py). The AI never writes links itself.
+
+Below the plan you can ask the coach up to five questions per CV and role. Answers stay on skills and learning. Skill Insights has no game parts. The plan and the answers are AI advice and can be wrong.
+
+## Interview Climb practice
 
 The dashboard tracks first-try accuracy over the last ten completed climbs. After six attempts at a topic it compares the latest three with the previous three. Personalized drills aim for four questions below 60% accuracy, two developing questions and one retention question (80% or higher with at least three attempts). Fresh questions and untested topics fill gaps. These drills do not spend daily attempts.
 
-The trophy opens local leaderboards for daily bests and recent Skill Insights drills. For a same-day comparison use **Copy result** on a completed daily report and paste the shared text into **Friends**. The code contains the pack, date and 14 hit or miss markers. Friend results are unverified, clear on refresh and never go to a public board.
+The trophy opens local leaderboards for daily bests and recent drills. For a same-day comparison use **Copy result** on a completed daily report and paste the shared text into **Friends**. The code contains the pack, date and 14 hit or miss markers. Friend results are unverified, clear on refresh and never go to a public board.
 
 ## What it does
 
 Everything starts from the CV you upload, on one address (one browser tab):
 
-- **AI CV review:** upload a PDF or DOCX. Google Gemini gives a score, strengths, fixes and the roles that fit.
-- **Find jobs:** for those roles, plain links to the search pages of myjobs.ge and hr.ge (no scraping, not affiliated).
-- **Learning roadmap:** the key skills for the role, which ones your CV already shows, and free official links for the rest.
-- **Interview Climb** has one Daily Climb with 14 increasingly difficult questions about CS and AI. Each round offers four choices and 25 seconds. Each hit earns 50 points and 350 m. A perfect 700 reaches the summit. Questions rotate at midnight and noon in Tbilisi. Five attempts reset at midnight. Personalized drills start in Skill Insights.
+- **AI CV review:** upload a PDF or DOCX. Google Gemini gives a score, strengths, fixes and the roles that fit. On the same page, job search links for the chosen role open myjobs.ge and hr.ge (plain links, no scraping, not affiliated).
+- **Skill Insights:** pick the job you aim for. The AI coach shows which skills your CV already proves, what to strengthen and a learning roadmap in order, with free official links. If the AI is unavailable, the basic roadmap still shows.
+- **Interview Climb** has one Daily Climb with 14 increasingly difficult questions about CS and AI. Each round offers four choices and 25 seconds. Each hit earns 50 points and 350 m. A perfect 700 reaches the summit. Questions rotate at midnight and noon in Tbilisi. Five attempts reset at midnight.
 
 ## How it is built
 
@@ -46,10 +51,21 @@ This starts one server on `127.0.0.1` and opens http://localhost:8501/ in the br
 
 For demos use the fictional CV in [docs/demo](docs/demo/), never a real one.
 
+### Reading CV pages that are pictures (optional, free)
+
+Some CVs (Canva, scans, "Print to PDF") have pages where the text is a picture. CareerPilot then refuses to score the CV, because a score for half a CV would be wrong. To read such pages, install the free open-source [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) and the English and Georgian language files. Everything runs on your computer and nothing extra is sent anywhere.
+
+```sh
+winget install --id UB-Mannheim.TesseractOCR -e
+python scripts/get_ocr_languages.py
+```
+
+The second command downloads `eng` and `kat` from the official [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) repository into the gitignored `data/tessdata/` and checks their SHA-256. `http://localhost:8501/api/health` shows `"ocr": {"ready": true}` when it works.
+
 `python game/serve.py --port 8000` still serves the dashboard and game without the backend (no CV review, no job links).
 See the [Georgian walkthrough](game/README.md) for the game's tests and implementation details.
 
-The [daily challenge](game/src/engine/challenge.js) draws from the shared [question bank](game/questions) and adds hardware, systems, theory and applied AI questions. Skill Insights uses 525 short-answer questions. Previous results remain readable. Questions are in English and await independent review. The interface is available in English and Georgian.
+The [daily challenge](game/src/engine/challenge.js) draws from the shared [question bank](game/questions) and adds hardware, systems, theory and applied AI questions. Personalized drills use 525 short-answer questions. Previous results remain readable. Questions are in English and await independent review. The interface is available in English and Georgian.
 
 ## Privacy
 

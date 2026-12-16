@@ -6,6 +6,7 @@ import pytest
 from docx import Document
 from pypdf import PdfReader, PdfWriter
 
+from app.cv import ocr
 from app.cv.parse import MAX_BYTES, CVParseError, extract_text, parse_cv
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -104,3 +105,75 @@ def test_pages_without_text_are_reported():
     assert parsed.pages == 2
     assert parsed.empty_pages == [1]
     assert "Data Analyst" in parsed.text
+
+
+# ---------- pictures (OCR), headers and text boxes ----------
+
+
+def picture_pdf(lines, blank_pages_after=0):
+    """A fictional CV page that is only a picture, like a Canva export or a scan."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    image = Image.new("RGB", (1240, 1754), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(size=40)
+    for number, line in enumerate(lines):
+        draw.text((100, 120 + number * 80), line, fill="black", font=font)
+    pages = [image] + [Image.new("RGB", (1240, 1754), "white") for _ in range(blank_pages_after)]
+    buffer = BytesIO()
+    pages[0].save(buffer, "PDF", resolution=150, save_all=True, append_images=pages[1:])
+    return buffer.getvalue()
+
+
+FICTIONAL = ["Data Analyst", "Built a sales dashboard for 3 teams", "Skills: Python, SQL, Excel"]
+
+
+@pytest.mark.skipif(not ocr.status()["ready"], reason="Tesseract OCR is not installed here")
+def test_picture_page_is_read_with_ocr():
+    parsed = parse_cv("cv.pdf", picture_pdf(FICTIONAL))
+    assert parsed.ocr_pages == [1]
+    assert parsed.empty_pages == []
+    assert "sales dashboard" in parsed.text
+    assert "Python" in parsed.text
+
+
+def test_picture_page_without_ocr_is_refused(monkeypatch):
+    monkeypatch.setattr(ocr, "tesseract_cmd", lambda: None)
+    with pytest.raises(CVParseError, match="No text found"):
+        parse_cv("cv.pdf", picture_pdf(FICTIONAL))
+
+
+def test_blank_last_page_does_not_count_as_unreadable(monkeypatch):
+    monkeypatch.setattr(ocr, "tesseract_cmd", lambda: None)
+    writer = PdfWriter()
+    for page in PdfReader(FIXTURES / "sample_cv.pdf").pages:
+        writer.add_page(page)
+    writer.add_blank_page(width=200, height=200)
+    buffer = BytesIO()
+    writer.write(buffer)
+    parsed = parse_cv("cv.pdf", buffer.getvalue())
+    assert parsed.empty_pages == [2]
+    assert parsed.unreadable_pages == []
+
+
+def test_docx_header_and_text_boxes_are_read():
+    from docx.oxml import parse_xml
+
+    document = Document()
+    document.sections[0].header.paragraphs[0].text = "Junior Data Analyst"
+    document.add_paragraph("Experience")
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+    box = '<w:txbxContent><w:p><w:r><w:t>{}</w:t></w:r></w:p></w:txbxContent>'
+    run = parse_xml(
+        f'<w:r xmlns:w="{w}" xmlns:mc="{mc}"><mc:AlternateContent>'
+        f"<mc:Choice><w:drawing>{box.format('Skills: Python, SQL')}</w:drawing></mc:Choice>"
+        f"<mc:Fallback><w:pict>{box.format('Skills: Python, SQL')}</w:pict></mc:Fallback>"
+        "</mc:AlternateContent></w:r>"
+    )
+    document.add_paragraph()._p.append(run)
+    buffer = BytesIO()
+    document.save(buffer)
+    text = extract_text("cv.docx", buffer.getvalue())
+    assert text.startswith("Junior Data Analyst")
+    assert text.count("Skills: Python, SQL") == 1  # the Fallback copy is skipped

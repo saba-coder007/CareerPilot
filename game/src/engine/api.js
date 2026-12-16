@@ -25,6 +25,25 @@ export function reviewCV(file,lang) {
   return call('/api/cv/review',{method:'POST',body:form})
 }
 
+// Skill coach: the CV file is sent again with each call, so the server never has to keep it.
+export function skillPlan(file,role,lang) {
+  const form=new FormData()
+  form.append('file',file)
+  form.append('role',role)
+  form.append('lang',lang)
+  return call('/api/skills/plan',{method:'POST',body:form})
+}
+
+export function askCoach(file,role,lang,question,history) {
+  const form=new FormData()
+  form.append('file',file)
+  form.append('role',role)
+  form.append('lang',lang)
+  form.append('question',question)
+  form.append('history',JSON.stringify(history))
+  return call('/api/skills/ask',{method:'POST',body:form})
+}
+
 const rolesByLang=new Map()
 export async function roleList(lang) {
   if(!rolesByLang.has(lang)) rolesByLang.set(lang,call('/api/roles?lang='+encodeURIComponent(lang)))
