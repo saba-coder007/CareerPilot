@@ -51,7 +51,7 @@ function preferences(ctx,state,page) {
   })
   const form=el('section','panel mi-stack',
     el('label','field',t('targetRole'),select),
-    options(state,'kind',['hr','tech','mixed'],'miType'),
+    demo?options(state,'level',['basic','deep','mixed'],'miType'):el('strong','row',icon('codeMark'),t('miTechnical')),
     options(state,'count',[3,5],'miLength'),
     el('label','row mi-toggle',timer,icon('clock'),t('miTimer')),error,start)
   const guide=el('aside','panel mi-stack mi-guide',
@@ -71,7 +71,7 @@ export function interview(ctx) {
     return page
   }
   if(demo) page.append(el('p','note',t(sample?'miSample':'miDemo')))
-  const state=ctx.interview??=setup(ctx.role)
+  const state=ctx.interview??=setup(ctx.role || (sample?'software_developer':''))
   page.append(preferences(ctx,state,page))
   return page
 }
