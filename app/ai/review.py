@@ -30,14 +30,18 @@ API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 # Flash-Lite with "minimal" thinking answers several times faster than Flash, and a CV
 # review does not need deep reasoning. Set GEMINI_MODEL in .env to try another model.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
-BACKUP_MODEL = "gemini-3.8-flash"  # tried when the main model is busy or missing
+# When the main model is busy (503) or slow, switch at once to another fast model instead
+# of waiting; the slower Flash model is the last resort.
+FAST_BACKUP_MODEL = "gemini-3.6-flash"
+BACKUP_MODEL = "gemini-3.8-flash"
 # Models that accept thinkingLevel "minimal" (ai.google.dev/gemini-api/docs/thinking, 2026-11).
 MINIMAL_THINKING = ("flash-lite", "gemini-3.6-flash", "gemini-3-flash")
 RETRY_WAIT_SECONDS = 2
 DEFAULT_CALL_LIMIT = 10  # AI calls per server run, to protect the free quota
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 MAX_CV_CHARS = 12_000  # about 5 pages; longer text is cut before it is sent
-TIMEOUT_SECONDS = 90
+TIMEOUT_SECONDS = 25  # per try; a slow try moves on to the next model
+TOTAL_SECONDS = 60  # give up after this, so the user is never left waiting for minutes
 MAX_ITEMS = 4  # fewer, sharper points: shorter answer, faster review
 MAX_SKILLS = 15
 MAX_ITEM_CHARS = 300
@@ -67,6 +71,10 @@ class BadRequest(AIUnavailable):
 
 class ServerBusy(AIUnavailable):
     """Gemini had a server problem (500/503...). Worth trying again or another model."""
+
+
+class TooSlow(ServerBusy):
+    """Gemini did not answer within TIMEOUT_SECONDS. Another model may be faster."""
 
 
 class ModelMissing(AIUnavailable):
@@ -206,16 +214,24 @@ def _remember(key: tuple[str, str], review: Review) -> None:
 
 
 def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict]:
-    """Try the main model twice, then the backup model, when Gemini is busy.
-    Returns (model that answered, answer)."""
-    models = [model_name()]
-    if BACKUP_MODEL not in models:
-        models.append(BACKUP_MODEL)
-    attempts = [(model, attempt) for model in models for attempt in (1, 2)]
-    skip = set()
-    for number, (model, _) in enumerate(attempts, start=1):
+    """Ask the main model; if it is busy or slow, the fast backup at once, then the main
+    model again after a short wait, then the slower backup. Returns (model, answer)."""
+    main = model_name()
+    attempts = [(main, 0)]
+    if FAST_BACKUP_MODEL != main:
+        attempts.append((FAST_BACKUP_MODEL, 0))
+    attempts.append((main, RETRY_WAIT_SECONDS))
+    if BACKUP_MODEL not in (main, FAST_BACKUP_MODEL):
+        attempts.append((BACKUP_MODEL, 0))
+    started = time.monotonic()
+    skip: set[str] = set()
+    last_error: AIUnavailable = ServerBusy("Gemini is busy right now. Try again in a minute.")
+    for number, (model, wait) in enumerate(attempts):
         if model in skip:
             continue
+        if number and time.monotonic() - started + wait >= TOTAL_SECONDS:
+            break
+        time.sleep(wait)
         url = f"{API_ROOT}/{model}:generateContent"
         try:
             try:
@@ -224,16 +240,13 @@ def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict
             except BadRequest:
                 # Older field names for the same JSON schema feature.
                 return model, send(url, _payload(system, user, LEGACY_JSON_CONFIG), key)
-        except ModelMissing:
-            if model == models[-1]:
-                raise
+        except ModelMissing as exc:
             skip.add(model)
-            continue
-        except ServerBusy:
-            if number == len(attempts):
-                raise
-            time.sleep(RETRY_WAIT_SECONDS)
-    raise ServerBusy("Gemini is busy right now. Try again in a minute.")
+            last_error = exc
+        except ServerBusy as exc:
+            _log_problem(f"{model} busy or slow, trying the next model")
+            last_error = exc
+    raise last_error
 
 
 JSON_CONFIG = {"responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": REVIEW_SCHEMA}}}
@@ -389,7 +402,7 @@ def _post(url: str, payload: dict, key: str) -> dict:
         raise AIUnavailable(message) from None
     except TimeoutError:
         _log_problem("timeout")
-        raise AIUnavailable("Gemini took too long to answer. Try again.") from None
+        raise TooSlow("Gemini took too long to answer. Try again.") from None
     except urllib.error.URLError as exc:
         _log_problem(exc.reason)
         if isinstance(exc.reason, ssl.SSLError):
@@ -397,7 +410,7 @@ def _post(url: str, payload: dict, key: str) -> dict:
                 "Secure connection to Gemini failed (SSL). An antivirus or proxy may be blocking it."
             ) from None
         if isinstance(exc.reason, (TimeoutError, socket.timeout)):
-            raise AIUnavailable("Gemini took too long to answer. Try again.") from None
+            raise TooSlow("Gemini took too long to answer. Try again.") from None
         raise AIUnavailable("Could not reach Gemini. Check the internet connection.") from None
     except (OSError, json.JSONDecodeError) as exc:
         _log_problem(exc)
