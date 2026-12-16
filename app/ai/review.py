@@ -153,6 +153,15 @@ def build_messages(cv_text: str, lang: str) -> tuple[str, str]:
         "for excellent. Contact details and links were removed on purpose, so do not take "
         "points off for them.\n"
         + "".join(f"  - {part}: {meaning}\n" for part, meaning in RUBRIC.items())
+        + "- Score from evidence only, with these anchors:\n"
+        "  - Real work (jobs, internships, freelance work, deployed projects with real users) "
+        "counts much more than course work, tutorials or a list of skills. More relevant, more "
+        "recent and longer experience must give a higher total.\n"
+        "  - skills: a skill counts only where the CV shows it was used. A plain list of skills "
+        "with no projects or jobs that used them gets at most 8.\n"
+        "  - impact: no results or numbers at all gets at most 5.\n"
+        "  - readiness: only education plus a skills list gets at most 8. Relevant work or "
+        "internship experience with clear results can get 15 or more.\n"
         + "- summary: 2 short sentences about the CV as a whole.\n"
         "- Keep every text short: one sentence per point.\n"
         f"- strengths: up to {MAX_ITEMS} short points that are really in the CV.\n"
@@ -175,8 +184,8 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
     if not key:
         raise AIUnavailable("No Gemini API key. Put GEMINI_API_KEY in the .env file.")
     safe = redact(cv_text)
-    fingerprint = hashlib.sha256(safe.text.encode("utf-8")).hexdigest()
-    cached = _cache.get((fingerprint, lang))
+    print_key = fingerprint(safe.text)
+    cached = _cache.get((print_key, lang))
     if cached:  # same CV, same language: no new AI call, same answer
         return replace(cached, seconds=0.0)
     _use_one_call()
@@ -185,22 +194,32 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
     model, answer = _ask_with_retries(post or _post, system, user, key)
     seconds = round(time.monotonic() - started, 1)
     print(f"[CareerPilot] AI review by {model} in {seconds} s", file=sys.stderr)
-    try:
-        parts = answer["candidates"][0]["content"]["parts"]
-        text = "".join(part.get("text", "") for part in parts)
-        content = json.loads(text)
-    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as exc:
-        raise AIUnavailable("The AI answer could not be read. Try again.") from exc
+    content = read_json_answer(answer)
     review = clean_review(content)
     review.redacted = safe.removed
     review.model = model
     review.seconds = seconds
-    other = next((r for (f, _), r in _cache.items() if f == fingerprint), None)
+    other = next((r for (f, _), r in _cache.items() if f == print_key), None)
     if other:  # the CV was already scored in the other language: keep the same numbers
         review.rubric, review.score = dict(other.rubric), other.score
         review.skills, review.roles = list(other.skills), list(other.roles)
-    _remember((fingerprint, lang), review)
+    _remember((print_key, lang), review)
     return review
+
+
+def read_json_answer(answer: dict):
+    """The JSON object inside a generateContent answer."""
+    try:
+        parts = answer["candidates"][0]["content"]["parts"]
+        text = "".join(part.get("text", "") for part in parts)
+        return json.loads(text)
+    except (KeyError, IndexError, TypeError, AttributeError, json.JSONDecodeError) as exc:
+        raise AIUnavailable("The AI answer could not be read. Try again.") from exc
+
+
+def fingerprint(redacted_text: str) -> str:
+    """A hash of the redacted CV: used as a cache key instead of the text itself."""
+    return hashlib.sha256(redacted_text.encode("utf-8")).hexdigest()
 
 
 _cache: dict[tuple[str, str], Review] = {}
@@ -213,7 +232,9 @@ def _remember(key: tuple[str, str], review: Review) -> None:
         _cache.pop(next(iter(_cache)))
 
 
-def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict]:
+def _ask_with_retries(
+    send, system: str, user: str, key: str, schema: dict | None = None
+) -> tuple[str, dict]:
     """Ask the main model; if it is busy or slow, the fast backup at once, then the main
     model again after a short wait, then the slower backup. Returns (model, answer)."""
     main = model_name()
@@ -235,11 +256,12 @@ def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict
         url = f"{API_ROOT}/{model}:generateContent"
         try:
             try:
-                config = {**JSON_CONFIG, **thinking_config(model)}
+                config = {**json_config(schema or REVIEW_SCHEMA), **thinking_config(model)}
                 return model, send(url, _payload(system, user, config), key)
             except BadRequest:
                 # Older field names for the same JSON schema feature.
-                return model, send(url, _payload(system, user, LEGACY_JSON_CONFIG), key)
+                legacy = legacy_json_config(schema or REVIEW_SCHEMA)
+                return model, send(url, _payload(system, user, legacy), key)
         except ModelMissing as exc:
             skip.add(model)
             last_error = exc
@@ -249,8 +271,16 @@ def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict
     raise last_error
 
 
-JSON_CONFIG = {"responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": REVIEW_SCHEMA}}}
-LEGACY_JSON_CONFIG = {"responseMimeType": "application/json", "responseJsonSchema": REVIEW_SCHEMA}
+def json_config(schema: dict) -> dict:
+    return {"responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": schema}}}
+
+
+def legacy_json_config(schema: dict) -> dict:
+    return {"responseMimeType": "application/json", "responseJsonSchema": schema}
+
+
+JSON_CONFIG = json_config(REVIEW_SCHEMA)
+LEGACY_JSON_CONFIG = legacy_json_config(REVIEW_SCHEMA)
 
 
 def thinking_config(model: str | None = None) -> dict:

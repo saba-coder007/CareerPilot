@@ -6,14 +6,18 @@ Uploaded CVs are read in memory, redacted, sent to Gemini, and never saved or lo
 """
 
 import importlib.util
+import json
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
+from starlette.concurrency import run_in_threadpool
 
+from app.ai import coach
 from app.ai.review import AIUnavailable, ai_status, review_cv
 from app.api.auth_routes import router as auth_router
+from app.cv import ocr
 from app.cv.parse import MAX_BYTES, CVParseError, parse_cv
 from app.cv.skills import SKILLS
 from app.jobs.links import build_job_links
@@ -76,7 +80,7 @@ def _role(key: str):
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True, "ai": ai_status()}
+    return {"ok": True, "ai": ai_status(), "ocr": ocr.status()}
 
 
 @app.get("/api/roles")
@@ -84,17 +88,31 @@ def roles(lang: str = "en") -> list[dict]:
     return [{"key": role.key, "label": role.label(_lang(lang))} for role in ROLES]
 
 
-@app.post("/api/cv/review")
-async def cv_review(
-    file: Annotated[UploadFile, File()], lang: Annotated[str, Form()] = "en"
-) -> dict:
+async def _read_cv(file: UploadFile):
+    """Read the uploaded CV in memory only.
+
+    A CV with a page that cannot be read is refused: a score from half a CV would be wrong.
+    The detail is a code that the page turns into a message in the user's language.
+    """
     data = await file.read(MAX_BYTES + 1)  # read one byte more, so parse_cv sees "too large"
     try:
-        parsed = parse_cv(file.filename or "", data)
+        parsed = await run_in_threadpool(parse_cv, file.filename or "", data)  # OCR can take seconds
     except CVParseError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         del data
+    if parsed.unreadable_pages:
+        pages = ",".join(str(n) for n in parsed.unreadable_pages)
+        why = "ocr" if ocr.status()["ready"] else "noocr"
+        raise HTTPException(status_code=400, detail=f"unreadable_pages:{why}:{pages}")
+    return parsed
+
+
+@app.post("/api/cv/review")
+async def cv_review(
+    file: Annotated[UploadFile, File()], lang: Annotated[str, Form()] = "en"
+) -> dict:
+    parsed = await _read_cv(file)
     try:
         review = review_cv(parsed.text, _lang(lang))
     except AIUnavailable as exc:
@@ -104,7 +122,53 @@ async def cv_review(
         {"key": key, "label": ROLES_BY_KEY[key].label(_lang(lang))} for key in review.roles
     ]
     result["empty_pages"] = parsed.empty_pages
+    result["ocr_pages"] = parsed.ocr_pages
     return result
+
+
+@app.post("/api/skills/plan")
+async def skills_plan(
+    file: Annotated[UploadFile, File()],
+    role: Annotated[str, Form()],
+    lang: Annotated[str, Form()] = "en",
+) -> dict:
+    """The skill coach's plan for one target role, with official free links."""
+    chosen = _role(role)
+    parsed = await _read_cv(file)
+    try:
+        plan = coach.skill_plan(parsed.text, chosen.key, _lang(lang))
+    except AIUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    result = plan.to_dict()
+    result["label"] = chosen.label(_lang(lang))
+    result["questions_left"] = coach.questions_left(parsed.text, chosen.key)
+    return result
+
+
+@app.post("/api/skills/ask")
+async def skills_ask(
+    file: Annotated[UploadFile, File()],
+    role: Annotated[str, Form()],
+    question: Annotated[str, Form(max_length=coach.MAX_QUESTION)],
+    lang: Annotated[str, Form()] = "en",
+    history: Annotated[str, Form(max_length=20_000)] = "[]",
+) -> dict:
+    """One follow-up question to the skill coach. Nothing is stored."""
+    chosen = _role(role)
+    try:
+        turns = json.loads(history)
+    except ValueError:
+        turns = []
+    parsed = await _read_cv(file)
+    try:
+        answer = coach.ask_coach(
+            parsed.text, chosen.key, _lang(lang), question, turns if isinstance(turns, list) else []
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except AIUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"answer": answer, "questions_left": coach.questions_left(parsed.text, chosen.key)}
 
 
 @app.get("/api/jobs")

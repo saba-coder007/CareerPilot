@@ -8,10 +8,10 @@ import {reviewCV,roleList,jobSearches,roadmap} from '../engine/api.js'
 // The uploaded CV drives every page: the AI review, the roles, the job links and the roadmap.
 // ctx.review lives only in memory. A refresh or "Delete my data" forgets it.
 
-const lang=()=>document.documentElement.lang==='ka'?'ka':'en'
+export const lang=()=>document.documentElement.lang==='ka'?'ka':'en'
 
 // External links come only from our own server lists, and only https is allowed.
-function outLink(url,cls,...items) {
+export function outLink(url,cls,...items) {
   const a=el('a',cls,...items)
   a.href=String(url).startsWith('https://')?url:'#'
   a.target='_blank'
@@ -19,15 +19,69 @@ function outLink(url,cls,...items) {
   return a
 }
 
-function gauge(score) {
+export function gauge(score) {
   const meter=el('strong','gauge',el('span','',String(score??'–'),el('small','','/100')))
   meter.style.setProperty('--remaining',(score??0)*3.6+'deg')
+  meter.dataset.score=String(score??0)
   return meter
 }
 
+// ---------- motion: new results arrive with a short animation, once ----------
+
+const shown=new WeakSet()
+export const calm=()=>document.documentElement.classList.contains('reduce') ||
+  matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/* Animate `node` only the first time this result object is shown, not on every redraw. */
+export function arrive(key,node) {
+  if(!key || typeof key!=='object' || shown.has(key)) return node
+  shown.add(key)
+  if(calm()) return node
+  node.classList.add('arrive')
+  ;[...node.children].forEach((child,i)=>child.style.setProperty('--n',String(i)))
+  for(const meter of node.querySelectorAll('.gauge[data-score]')) countUp(meter,Number(meter.dataset.score))
+  return node
+}
+
+function countUp(meter,score) {
+  const number=meter.querySelector('span')?.firstChild
+  if(!number) return
+  const start=performance.now(),length=1100
+  const step=now=>{
+    const p=Math.min(1,(now-start)/length),eased=1-(1-p)**3,value=Math.round(score*eased)
+    number.textContent=String(value)
+    meter.style.setProperty('--remaining',value*3.6+'deg')
+    if(p<1 && meter.isConnected) requestAnimationFrame(step)
+  }
+  number.textContent='0'
+  meter.style.setProperty('--remaining','0deg')
+  requestAnimationFrame(step)
+}
+
+/* While the AI reads the CV: a calm placeholder of the review with short CV tips. */
+const TIPS=5
+function thinkingPanel(ctx) {
+  const bars=el('ul','plain-list rubric-list')
+  for(const part of RUBRIC) bars.append(el('li','',el('span','',t('rubric_'+part)),el('div','road-bar skel')))
+  let n=Math.floor(Math.random()*TIPS)
+  const tip=el('p','tip',t('tip'+(n+1)))
+  const out=el('section','panel ai-review ai-thinking',
+    el('div','row',el('div','skel skel-ring'),el('div','',el('h2','',t('aiThinking')),el('p','muted',t('aiThinkingHint')))),
+    bars,tip)
+  out.setAttribute('aria-busy','true')
+  const timer=setInterval(()=>{
+    if(!ctx.busy || !out.isConnected) return clearInterval(timer)
+    n=(n+1)%TIPS
+    tip.textContent=t('tip'+(n+1))
+  },5000)
+  return out
+}
+
 // Show the server's own reason (no key, limit used up, Gemini busy...) so it can be fixed.
-function problem(error) {
+export function problem(error) {
   if(error.message==='offline') return t('aiOffline')
+  const unreadable=/^unreadable_pages:(ocr|noocr):([\d,]+)$/.exec(error.message??'')
+  if(unreadable) return t(unreadable[1]==='ocr'?'unreadableOcr':'unreadableNoOcr',{pages:unreadable[2].replaceAll(',',', ')})
   if(error.message && error.message!=='failed') return error.message
   return error.status===503 ? t('reviewUnavailable') : t('aiFailed')
 }
@@ -55,6 +109,7 @@ function scoreCard(ctx) {
 }
 
 function reviewPanel(ctx) {
+  if(ctx.busy) return thinkingPanel(ctx)
   const review=ctx.review
   const out=el('section','panel ai-review')
   out.setAttribute('aria-live','polite')
@@ -66,7 +121,7 @@ function reviewPanel(ctx) {
   if(review.rubric) out.append(rubricList(review.rubric))
   if(review.redacted) out.append(el('small','muted',t('redacted',{n:review.redacted})))
   if(review.lang!==lang()) out.append(el('p','note',t('otherLang')))
-  if(review.empty_pages?.length) out.append(el('p','warning',t('emptyPages',{pages:review.empty_pages.join(', ')})))
+  if(review.ocr_pages?.length) out.append(el('p','note',t('ocrPages',{pages:review.ocr_pages.join(', ')})))
   const strengths=el('ul','plain-list')
   for(const s of review.strengths) strengths.append(el('li','',s))
   if(!review.strengths.length) strengths.append(el('li','',t('nothing')))
@@ -75,17 +130,7 @@ function reviewPanel(ctx) {
   for(const f of review.fixes) fixes.append(el('li','',el('strong','',f.problem),el('p','',f.suggestion)))
   if(!review.fixes.length) fixes.append(el('li','',t('nothing')))
   out.append(el('h3','',icon('flag'),t('fixes')),fixes)
-  if(review.roles.length) {
-    const chips=el('div','row wrap role-chips')
-    for(const role of review.roles) {
-      chips.append(button(role.label,()=>{
-        ctx.role=role.key
-        location.hash='jobs'
-      },'light'))
-    }
-    out.append(el('h3','',icon('jobs'),t('fitRoles')),chips)
-  }
-  return out
+  return arrive(review,out)
 }
 
 const RUBRIC=['structure','impact','skills','clarity','readiness']
@@ -97,12 +142,21 @@ function rubricList(rubric) {
     const value=Number(rubric[part] ?? 0)
     const bar=el('div','road-bar',el('span'))
     bar.firstChild.style.setProperty('--done',String(value/20))
+    bar.firstChild.style.setProperty('--i',String(RUBRIC.indexOf(part)))
     list.append(el('li','',el('div','row between',el('span','',t('rubric_'+part)),el('b','',value+'/20')),bar))
   }
   return list
 }
 
-export function cvPage(ctx) {
+// Redraw the page but stay where the user is, instead of jumping to the top.
+export function redraw(ctx) {
+  const y=window.scrollY
+  ctx.draw()
+  window.scrollTo(0,y)
+}
+
+// The upload box: used on the CV page and in Skill Insights. After a review the page redraws.
+export function uploadPanel(ctx) {
   const input=el('input')
   input.type='file'
   input.accept='.pdf,.docx'
@@ -137,19 +191,22 @@ export function cvPage(ctx) {
     status.className='cv-status'
     ctx.busySince=Date.now()
     waiting(ctx,status)
-    const box=page
+    document.querySelector('.ai-review')?.replaceWith(thinkingPanel(ctx))
+    const box=entry
     try {
       const review=await reviewCV(ctx.cvFile,lang())
       ctx.review={...review,lang:lang()}
       ctx.role=null
+      ctx.changeCV=false
       ctx.busy=false
-      if(ctx.current(box)) ctx.draw()
+      if(ctx.current(box)) redraw(ctx)
     }catch(error) {
       status.className='cv-status warning'
       status.textContent=problem(error)
     }finally {
       ctx.busy=false
       analyze.disabled=!ctx.cvFile
+      document.querySelector('.ai-thinking')?.replaceWith(reviewPanel(ctx))
     }
   }
   if(ctx.busy) waiting(ctx,status)
@@ -157,9 +214,27 @@ export function cvPage(ctx) {
     button(t('reanalyze'),run,'link') : null
   const entry=el('section','panel cv-upload',el('h2','',t('yourCV')),el('p','',t('uploadHint')),drop,
     el('small','privacy-note',t('cvPrivacy')),el('div','row wrap',analyze,again),status)
-  const page=el('div','reading wide',el('h1','',t('cv')),el('p','subtitle',t('cvIntro')),
-    el('div','report-grid',entry,reviewPanel(ctx)))
-  return page
+  return entry
+}
+
+export function cvPage(ctx) {
+  const head=[el('h1','',t('cv')),el('p','subtitle',t('cvIntro'))]
+  if(ctx.review && ctx.cvFile && !ctx.changeCV) {
+    // After the review the big upload box is not needed: a small file bar keeps the review in view.
+    return el('div','reading wide',...head,fileBar(ctx),
+      el('div','report-grid',reviewPanel(ctx),jobsPanel(ctx)))
+  }
+  const left=el('div','stack',uploadPanel(ctx))
+  if(ctx.review) left.append(jobsPanel(ctx))
+  return el('div','reading wide',...head,el('div','report-grid',left,reviewPanel(ctx)))
+}
+
+function fileBar(ctx) {
+  return el('section','panel file-bar',icon('cv'),el('strong','file-name',ctx.cvFile.name),
+    button(t('changeFile'),()=>{
+      ctx.changeCV=true
+      redraw(ctx)
+    },'light'))
 }
 
 // ---------- jobs and roadmap ----------
@@ -182,7 +257,7 @@ async function fillJobs(ctx,box,role,compact) {
   }
 }
 
-async function fillRoadmap(ctx,box,role) {
+export async function fillRoadmap(ctx,box,role) {
   try {
     const [plan,roles]=await Promise.all([roadmap(role,ctx.review?.skills??[]),roleList(lang())])
     if(!ctx.current(box)) return
@@ -202,24 +277,11 @@ async function fillRoadmap(ctx,box,role) {
   }
 }
 
-export function jobs(ctx,page) {
-  const compact=page==='dashboard'
-  const heading=el('div','row between wrap',el('h2','',icon('jobs'),t(compact?'roles':'jobsForCV')),
-    compact?link('jobs','link',t('viewAll'),icon('arrow')):null)
-  const panel=el('section','panel jobs',heading)
-  if(!ctx.review) {
-    panel.append(needCV('jobsNeedCV'))
-    return compact?panel:el('div','reading',el('h1','',t('jobs')),el('p','subtitle',t('openings')),panel)
-  }
+// Job search links on the CV page, for the role picked from the CV.
+function jobsPanel(ctx) {
+  const panel=el('section','panel jobs',el('h2','',icon('jobs'),t('jobsForCV')))
   const role=chosenRole(ctx)
   const links=el('div','job-box',el('p','muted',t('loading')))
-  if(compact) {
-    const names=el('div','row wrap role-chips')
-    for(const r of ctx.review.roles) names.append(link('jobs','tag',r.label))
-    panel.append(names,links)
-    if(role) fillJobs(ctx,links,role,true)
-    return panel
-  }
   const select=el('select')
   select.setAttribute('aria-label',t('role'))
   const suggested=suggestedKeys(ctx)
@@ -231,16 +293,29 @@ export function jobs(ctx,page) {
   }).catch(()=>{})
   select.onchange=()=>{
     ctx.role=select.value
-    ctx.draw()
+    redraw(ctx)
   }
   panel.append(el('label','field',t('role'),select),links,el('small','muted',t('notAffiliated')))
-  const road=el('div','road-box',el('p','muted',t('loading')))
-  const roadPanel=el('section','panel roadmap',el('h2','',icon('book'),t('roadTitle')),el('p','muted',t('roadIntro')),road)
-  if(role) {
-    fillJobs(ctx,links,role,false)
-    fillRoadmap(ctx,road,role)
+  if(role) fillJobs(ctx,links,role,true)
+  return panel
+}
+
+// The small job card on the dashboard.
+function jobsCard(ctx) {
+  const panel=el('section','panel jobs',el('div','row between wrap',el('h2','',icon('jobs'),t('roles')),
+    link('cv','link',t('viewAll'),icon('arrow'))))
+  if(!ctx.review) {
+    // Only one "Upload my CV" button on the dashboard: it is in the CV score card.
+    panel.append(el('p','',t('jobsNeedCV')),link('cv','link',t('cv'),icon('arrow')))
+    return panel
   }
-  return el('div','reading',el('h1','',t('jobs')),el('p','subtitle',t('openings')),panel,roadPanel)
+  const role=chosenRole(ctx)
+  const links=el('div','job-box',el('p','muted',t('loading')))
+  const names=el('div','row wrap role-chips')
+  for(const r of ctx.review.roles) names.append(link('cv','tag',r.label))
+  panel.append(names,links)
+  if(role) fillJobs(ctx,links,role,true)
+  return panel
 }
 
 // ---------- dashboard ----------
@@ -270,14 +345,14 @@ export function dashboard(ctx) {
   return el('div','dashboard',el('div','row between greeting',el('div','',el('h1','',ctx.user?t('hello',{name:ctx.user.name}):t('guestHello')),
     el('p','',t(ctx.review?'subtitleCV':'subtitle'))),
     el('time','row',icon('calendar'),date)),
-    el('div','grid',hero,streak,jobs(ctx,'dashboard'),el('div','stack',scoreCard(ctx),recent)))
+    el('div','grid dash-grid',hero,streak,scoreCard(ctx),jobsCard(ctx),recent))
 }
 
 /* While the AI works, count the seconds so the wait feels alive. */
-function waiting(ctx,status) {
+export function waiting(ctx,status,message='aiWorking') {
   const show=()=>{
     const sec=Math.round((Date.now()-(ctx.busySince??Date.now()))/1000)
-    status.textContent=`${t('aiWorking')} ${t('aiSeconds',{sec})}`
+    status.textContent=`${t(message)} ${t('aiSeconds',{sec})}`
   }
   show()
   const timer=setInterval(()=>{

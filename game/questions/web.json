@@ -1,7 +1,7 @@
 {
   "reviewed": false,
   "questions": [
-    {"id":"web-001","concept":"web-http","topic":"web","tier":0,"difficulty":"easy","prompt":"Which application protocol defines web requests and responses with methods and status codes?","answer":"HTTP","aliases":["hypertext transfer protocol"],"note":"HTTP defines how clients exchange representations with servers.","exercise":"Outline a request and response."},
+    {"id":"web-001","concept":"web-http","topic":"web","tier":0,"difficulty":"easy","prompt":"Which plain, unencrypted application protocol defines web requests and responses with methods and status codes?","answer":"HTTP","aliases":["hypertext transfer protocol"],"note":"HTTP defines how clients exchange representations with servers.","exercise":"Outline a request and response."},
     {"id":"web-002","concept":"web-https","topic":"web","tier":0,"difficulty":"easy","prompt":"What URL scheme indicates HTTP protected by TLS?","answer":"HTTPS","aliases":[],"note":"TLS protects the connection in transit.","exercise":"Identify the scheme in a secure URL."},
     {"id":"web-003","concept":"web-url","topic":"web","tier":0,"difficulty":"easy","prompt":"What address identifies where a web resource can be accessed?","answer":"URL","aliases":["uniform resource locator"],"note":"A URL combines a scheme with location information.","exercise":"Split a URL into its components."},
     {"id":"web-004","concept":"web-domain-name","topic":"web","tier":0,"difficulty":"easy","prompt":"In https://example.com/products what is example.com called?","answer":"domain name","aliases":["domain","hostname","host"],"note":"The host names the destination.","exercise":"Identify the host in a nested subdomain."},

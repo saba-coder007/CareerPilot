@@ -15,6 +15,8 @@ CareerPilot is built to keep your data on your side.
 - CVs are processed in memory and discarded after the review. Only the redacted text goes to Gemini (see below).
 - While the server runs, the last reviews are kept in memory (never on disk), keyed by a hash of the redacted text, so the same CV gets the same score and uses no new AI call. Stopping the server clears them.
 - Nothing is logged or saved to disk by CareerPilot.
+- If a PDF page is a picture, it is read with Tesseract OCR on the same computer (optional). The picture is
+  kept in memory only and is never sent anywhere. Only the redacted text of the whole CV goes to Gemini.
 - Job search buttons open the job sites directly. CareerPilot does not fetch or store their pages.
 
 ## AI CV review (Google Gemini)
@@ -26,6 +28,9 @@ CareerPilot is built to keep your data on your side.
   Google's terms say not to send personal information and require users to be 18 or older.
   Only upload CVs you are comfortable sharing in that way.
 - CareerPilot does not save the CV, the text or the AI answer.
+- The Skill Insights coach sends the same redacted CV text, the chosen role and your question to Gemini.
+  Questions and earlier answers go through the same removal first. Plans and answers live only in server
+  memory until the server stops. Do not write personal details in coach questions.
 
 ## Google sign-in and saved progress
 
