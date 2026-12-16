@@ -125,38 +125,63 @@ def test_missing_model_moves_on_to_backup_at_once():
 
     def fake_post(url, payload, key):
         urls.append(url)
-        if review_module.BACKUP_MODEL not in url:
+        if review_module.DEFAULT_MODEL in url:
             raise review_module.ModelMissing("missing")
         return gemini_answer(GOOD)
 
     review = review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
     assert len(urls) == 2  # no second try of a model that does not exist
-    assert review.model == review_module.BACKUP_MODEL
+    assert review.model == review_module.FAST_BACKUP_MODEL
 
 
-def test_busy_gemini_retries_then_uses_backup_model(monkeypatch):
-    monkeypatch.setattr(review_module, "RETRY_WAIT_SECONDS", 0)
+def test_busy_gemini_switches_to_the_fast_backup_without_waiting(monkeypatch):
+    monkeypatch.setattr(review_module, "RETRY_WAIT_SECONDS", 99)  # would fail the test if used
     urls = []
 
     def fake_post(url, payload, key):
         urls.append(url)
-        if review_module.BACKUP_MODEL not in url:
+        if review_module.FAST_BACKUP_MODEL not in url:
             raise review_module.ServerBusy("busy")
         return gemini_answer(GOOD)
 
-    assert review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY).score == 72
-    assert len(urls) == 3  # main model twice, then the backup
-    assert review_module.BACKUP_MODEL in urls[-1]
+    review = review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
+    assert review.score == 72 and review.model == review_module.FAST_BACKUP_MODEL
+    assert len(urls) == 2
 
 
-def test_always_busy_gives_a_clear_error(monkeypatch):
+def test_slow_answer_also_moves_on():
+    def fake_post(url, payload, key):
+        if review_module.DEFAULT_MODEL in url:
+            raise review_module.TooSlow("slow")
+        return gemini_answer(GOOD)
+
+    assert review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY).model == review_module.FAST_BACKUP_MODEL
+
+
+def test_all_models_busy_tries_each_then_gives_a_clear_error(monkeypatch):
     monkeypatch.setattr(review_module, "RETRY_WAIT_SECONDS", 0)
+    urls = []
 
     def busy(url, payload, key):
+        urls.append(url)
         raise review_module.ServerBusy("Gemini is busy right now. Try again in a minute.")
 
     with pytest.raises(AIUnavailable, match="busy"):
         review_cv(CV, "en", post=busy, api_key=FAKE_KEY)
+    assert len(urls) == 4  # main, fast backup, main again, slow backup
+
+
+def test_time_budget_stops_further_tries(monkeypatch):
+    monkeypatch.setattr(review_module, "TOTAL_SECONDS", 0)
+    urls = []
+
+    def busy(url, payload, key):
+        urls.append(url)
+        raise review_module.ServerBusy("busy")
+
+    with pytest.raises(AIUnavailable):
+        review_cv(CV, "en", post=busy, api_key=FAKE_KEY)
+    assert len(urls) == 1
 
 
 def test_score_is_the_sum_of_the_rubric():
