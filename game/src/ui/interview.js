@@ -1,11 +1,19 @@
 import {el,icon,link,button,t} from './elements.js'
-import {lang,problem,redraw} from './career.js'
+import {lang,problem,redraw,arrive,gauge,rubricList,thinkingPanel} from './career.js'
 import {roleList,startInterview,interviewFeedback} from '../engine/api.js'
-import {setup,ready,ask,submit,answerLength,validAnswer,timeLeft} from '../engine/interview.js'
+import {setup,ready,ask,submit,answerLength,validAnswer,timeLeft,parts,validReport} from '../engine/interview.js'
 import {demoStart,demoFeedback} from '../engine/interview-demo.js'
 
 const query=new URLSearchParams(location.search)
 const demo=query.get('fake')==='1'
+
+function previewLink() {
+  const preview=link('interview','link',t('miPreview'),icon('arrow'))
+  preview.href='?fake=1&sample=1#interview'
+  preview.target='_blank'
+  preview.rel='noopener'
+  return preview
+}
 
 function options(state,key,choices,title) {
   const group=el('fieldset','mi-options',el('legend','',t(title)))
@@ -59,7 +67,7 @@ function preferences(ctx,state,page) {
     el('h2','',icon('question'),t('miGuide')),
     ...[1,2,3].map(n=>el('div','row',el('span','step-number',String(n)),
       el('p','',t(demo && n!==2?'miDemo'+n:'miStep'+n)))),
-    el('small','privacy-note',t(demo?'miDemoPrivacy':'miPrivacy')))
+    el('small','privacy-note',t(demo?'miDemoPrivacy':'miPrivacy')),demo?null:previewLink())
   return el('div','mi-grid',form,guide)
 }
 
@@ -68,28 +76,36 @@ export function interview(ctx) {
   const sample=demo && query.get('sample')==='1' && !ctx.cvFile
   if(!ctx.cvFile && !sample) {
     page.append(el('section','panel need-cv',el('h2','',icon('cv'),t('miNeed')),
-      link('cv','primary',t('cvUpload'),icon('arrow'))))
+      link('cv','primary',t('cvUpload'),icon('arrow')),demo?null:previewLink()))
     return page
   }
   if(demo) page.append(el('p','note',t(sample?'miSample':'miDemo')))
   const state=ctx.interview??=setup(ctx.role || (sample?'software_developer':''))
   if(state.error) {
-    const warning=el('p','warning',problem(state.error))
+    const {message,status}=state.error
+    const warning=el('p','warning',message==='busy'?t('miBusy'):message==='limit'||status===429?t('miLimit'):
+      [404,405].includes(status)?t('miUnavailable'):problem(state.error))
     warning.setAttribute('role','alert')
     page.append(warning)
   }
-  if(state.phase==='setup') page.append(preferences(ctx,state,page))
+  if(state.phase==='setup') {
+    if(ctx.role && state.previousRole!==ctx.role) state.role=ctx.role
+    state.previousRole=ctx.role
+    page.append(preferences(ctx,state,page))
+  }
   else if(state.phase==='asking') page.append(conversation(state),editor(ctx,state))
   else if(state.phase==='retry') page.append(conversation(state),button(t('tryAgain'),()=>finish(ctx,state),'primary'))
-  else if(state.phase==='report') page.append(el('p','',state.report.summary))
-  else page.append(el('p','cv-status',t(state.phase==='starting'?'miStarting':'miWaiting')))
+  else if(state.phase==='report') page.append(results(ctx,state))
+  else page.append(thinkingPanel({busy:true},{parts,title:state.phase==='starting'?'miStarting':'miWaiting',
+    hint:'miWaitHint',tips:['miTip1','miTip2','miCompare']}))
   return page
 }
 
 function show(ctx,state,focus=false) {
   ctx.interview=state
   if(location.hash!=='#interview') return
-  redraw(ctx)
+  if(state.phase==='asking') redraw(ctx)
+  else ctx.draw()
   if(focus) {
     const editor=document.querySelector('.mi-editor')
     editor?.querySelector('textarea').focus({preventScroll:true})
@@ -153,7 +169,7 @@ function editor(ctx,state) {
     if(!e.repeat) submitButton.click()
   }
   const end=button(t('miEnd'),()=>{
-    if(!confirm(t('miConfirm'))) return
+    if(!confirm(t(state.qa.length?'miConfirm':'miCancel'))) return
     if(state.qa.length) finish(ctx,state)
     else show(ctx,setup(state.role))
   },'link')
@@ -170,8 +186,38 @@ async function finish(ctx,state) {
   try {
     const report=demo?await demoFeedback(state.language,state.qa):
       await interviewFeedback(ctx.cvFile,state.role,state.language,state.qa)
-    if(ctx.interview===pending) show(ctx,{...pending,phase:'report',report})
+    if(ctx.interview!==pending) return
+    if(!validReport(report,state.qa)) throw Error('failed')
+    const last={score:report.score,date:Date.now()}
+    if(demo) ctx.sampleInterview=last
+    else {
+      ctx.settings.lastInterview=last
+      ctx.saveSettings()
+    }
+    show(ctx,{...pending,phase:'report',report})
   } catch(error) {
     if(ctx.interview===pending) show(ctx,{...pending,phase:'retry',error})
   }
+}
+
+function results(ctx,state) {
+  const report=state.report
+  const summary=arrive(report,el('section','panel ai-review',
+    el('div','row',gauge(report.score),el('div','',el('h2','',t('miReport')),el('p','',report.summary))),
+    rubricList(report.parts,parts)))
+  const cards=state.qa.map(({id,question,answer},i)=>{
+    const item=report.answers.find(a=>a.id===id)
+    const card=el('details','panel mi-answer',el('summary','',(i+1)+'. '+question),
+      el('h3','',t('answer')),el('p','',answer || t('skipLabel')))
+    for(const field of ['good','improve','better']) {
+      card.append(el('h3','',t('mi_'+field)),el('p','',item[field]))
+    }
+    return card
+  })
+  const steps=el('section','panel mi-stack',el('h2','',t('miSteps')),
+    el('ol','plain-list',...report.next_steps.slice(0,3).map(step=>el('li','',step))),
+    el('div','row wrap',button(t('miAgain'),()=>begin(ctx,{...setup(state.role),count:state.count,
+      timed:state.timed,level:state.level,questions:state.questions}),'primary'),link('insights','light',t('miInsights')),
+      button(t('miSettings'),()=>show(ctx,setup(state.role)),'link')))
+  return el('div','mi-stack',summary,el('h2','',t('review')),...cards,steps)
 }

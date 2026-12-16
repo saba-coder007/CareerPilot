@@ -23,9 +23,38 @@ test('answer validation, skips, timeouts and final submission',()=>{
   assert.equal(done.qa[2].answer,'')
   assert.equal(submit(done,true,3),done)
 })
-import {sampleQuestions} from '../src/engine/interview-demo.js'
+import {sampleQuestions,demoFeedback} from '../src/engine/interview-demo.js'
+import {validReport} from '../src/engine/interview.js'
+import {startInterview,interviewFeedback} from '../src/engine/api.js'
 import en from '../src/i18n/en.json' with {type:'json'}
 import ka from '../src/i18n/ka.json' with {type:'json'}
+
+test('both requests use only the contracted fields, including empty skipped answers',async t=>{
+  const file=new File(['example'],'example.pdf')
+  const qa=[{id:'1',question:'Question',answer:''}]
+  const requests=[]
+  t.mock.method(globalThis,'fetch',async(url,{method,body})=>{
+    requests.push([url,method,Object.fromEntries(body)])
+    return Response.json({})
+  })
+  await startInterview(file,'dev','ka','tech',3)
+  await interviewFeedback(file,'dev','ka',qa)
+  const common={file,role:'dev',lang:'ka'}
+  assert.deepEqual(requests,[
+    ['/api/interview/start','POST',{...common,kind:'tech',count:'3'}],
+    ['/api/interview/feedback','POST',{...common,qa:JSON.stringify(qa)}]
+  ])
+})
+
+test('a report must cover submitted IDs with bounded scores and plain text',async()=>{
+  const qa=[{id:'1',answer:'sample'},{id:'34',answer:''}]
+  const report=await demoFeedback('ka',qa)
+  assert.ok(validReport(report,qa))
+  assert.equal(report.answers[1].better,ka.miA34)
+  for(const change of [{score:101},{parts:{...report.parts,clarity:-1}},{answers:[]},
+    {answers:[report.answers[0],report.answers[0]]},{summary:{}},{next_steps:[false]}])
+    assert.equal(validReport({...report,...change},qa),false)
+})
 
 test('all 34 technical prompts have bilingual outlines, and retries rotate the set',()=>{
   for(const words of [en,ka]) {
