@@ -1,5 +1,6 @@
 import en from '../i18n/en.json' with {type:'json'}
 import ka from '../i18n/ka.json' with {type:'json'}
+import {scenarioIds,mixQuestions} from './scenarios.js'
 
 const copy=lang=>lang==='ka'?ka:en
 const pause=()=>new Promise(resolve=>setTimeout(resolve,1250))
@@ -20,10 +21,20 @@ export function sampleQuestions(lang,level,count,previous=[],random=Math.random)
   return questions
 }
 
-export async function demoStart(lang,state) {
+export function hybridQuestions(lang,state,skills=[],random=Math.random) {
+  const words=copy(lang)
+  const previous=state.questions?.map(q=>q.id)??[]
+  const count=Math.floor(state.count/2)
+  const core=sampleQuestions(lang,state.level,state.count-count,previous,random)
+  const cases=scenarioIds(state.role,skills,count,previous,random).map(id=>({
+    id,kind:'tech',text:words['scenarioQ'+id.slice(8)],tip:words.miCaseTip
+  }))
+  return mixQuestions(core,cases)
+}
+
+export async function demoStart(lang,state,skills) {
   await pause()
-  const previous=state.questions?.map(q=>q.id)
-  return {questions:sampleQuestions(lang,state.level,state.count,previous),model:'demo',seconds:1.25}
+  return {questions:hybridQuestions(lang,state,skills),model:'demo',seconds:1.25}
 }
 
 // Illustrative numbers only. No keyword matching or grading of technical correctness.
@@ -35,6 +46,7 @@ export async function demoFeedback(lang,qa) {
   const parts={relevance:scale(16),structure:scale(15),evidence:scale(12),depth:scale(14),clarity:scale(17)}
   return {parts,score:Object.values(parts).reduce((a,b)=>a+b,0),model:'demo',seconds:1.25,
     summary:words.miDemoSummary,answers:qa.map(({id,answer})=>({
-      id,good:answer?words.miWritten:words.skipLabel,improve:words.miCompare,better:words['miA'+id]
+      id,good:answer?words.miWritten:words.skipLabel,improve:words.miCompare,
+      better:id.startsWith('scenario')?words['scenarioA'+id.slice(8)]:words['miA'+id]
     })),next_steps:[words.miTip1,words.miTip2]}
 }

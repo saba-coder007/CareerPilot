@@ -23,11 +23,38 @@ test('answer validation, skips, timeouts and final submission',()=>{
   assert.equal(done.qa[2].answer,'')
   assert.equal(submit(done,true,3),done)
 })
-import {sampleQuestions,demoFeedback} from '../src/engine/interview-demo.js'
+import {sampleQuestions,demoFeedback,hybridQuestions} from '../src/engine/interview-demo.js'
+import {scenarioIds} from '../src/engine/scenarios.js'
 import {validReport} from '../src/engine/interview.js'
 import {startInterview,interviewFeedback} from '../src/engine/api.js'
 import en from '../src/i18n/en.json' with {type:'json'}
 import ka from '../src/i18n/ka.json' with {type:'json'}
+
+test('hybrid sessions alternate technical sources, honor length, and rotate both pools',()=>{
+  const roles=['software_developer','backend_developer','frontend_developer','python_developer',
+    'mobile_developer','data_engineer','data_analyst','data_scientist','devops_engineer','ui_ux_designer','qa_engineer']
+  for(const role of roles) for(const count of [3,5]) {
+    const state={...setup(role),count}
+    const first=hybridQuestions('en',state,[],()=>0)
+    const second=hybridQuestions('ka',{...state,questions:first},[],()=>0)
+    assert.equal(new Set([...first,...second].map(q=>q.id)).size,count*2)
+    for(const questions of [first,second]) {
+      assert.equal(ask(state,questions,0).phase,'asking')
+      questions.forEach((q,i)=>assert.equal(q.id.startsWith('scenario'),i%2===1))
+    }
+  }
+  for(const words of [en,ka]) {
+    for(let i=0;i<30;i++) assert.ok(words['scenarioQ'+i] && words['scenarioA'+i])
+  }
+})
+
+test('skills prioritize a relevant scenario within the selected role',()=>{
+  assert.deepEqual(scenarioIds('backend_developer',['POSTGRESQL'],1,[],()=>0),['scenario10'])
+  assert.deepEqual(scenarioIds('frontend_developer',['css'],1,[],()=>0),['scenario13'])
+  assert.deepEqual(scenarioIds('backend_developer',['React'],1,[],()=>0),['scenario10'])
+  const previous=scenarioIds('new_role',[],2)
+  assert.equal(scenarioIds('new_role',[],2,previous).length,2)
+})
 
 test('both requests use only the contracted fields, including empty skipped answers',async t=>{
   const file=new File(['example'],'example.pdf')
@@ -47,10 +74,11 @@ test('both requests use only the contracted fields, including empty skipped answ
 })
 
 test('a report must cover submitted IDs with bounded scores and plain text',async()=>{
-  const qa=[{id:'1',answer:'sample'},{id:'34',answer:''}]
+  const qa=[{id:'1',answer:'sample'},{id:'scenario2',answer:''},{id:'34',answer:''}]
   const report=await demoFeedback('ka',qa)
   assert.ok(validReport(report,qa))
-  assert.equal(report.answers[1].better,ka.miA34)
+  assert.equal(report.answers[1].better,ka.scenarioA2)
+  assert.equal(report.answers[2].better,ka.miA34)
   for(const change of [{score:101},{parts:{...report.parts,clarity:-1}},{answers:[]},
     {answers:[report.answers[0],report.answers[0]]},{summary:{}},{next_steps:[false]}])
     assert.equal(validReport({...report,...change},qa),false)
