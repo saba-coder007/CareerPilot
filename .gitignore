@@ -243,3 +243,10 @@ Thumbs.db
 
 # CareerPilot local data: signed-in users, saved progress, session key
 /data/
+
+# Never commit real CVs: only these two fictional files are allowed
+*.pdf
+*.doc
+*.docx
+!app/tests/fixtures/sample_cv.pdf
+!docs/demo/demo_cv_fictional.docx
