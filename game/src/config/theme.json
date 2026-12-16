@@ -1,5 +1,6 @@
 {
   "rounds": 7, "tries": 5, "timezone": "Asia/Tbilisi",
+  "dailyRounds": 14, "dailyTier":{"id":"correct","points":50,"icon":"✓","emoji":"🟩"},
   "preview": 3000, "answer": 25000, "warning": 3000, "feedback": 1200,
   "meters": 7, "history": 10, "badge": 2200, "peakDelay": 1000, "slip": 650,
   "tick": 80, "shake": 300, "answerLimit": 128, "pack": "dev-sample",

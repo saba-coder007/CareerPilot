@@ -1,8 +1,10 @@
 import {cfg,el,t,icon,tool,button,link,choose,download} from './elements.js'
-import {loadPack,packId,goodSave} from '../engine/expedition.js'
+import {loadPack,packId,goodSave,restoreSave} from '../engine/expedition.js'
 import {dayKey,initial} from '../engine/daily.js'
 import {validate} from '../engine/bank.js'
-import {scene} from './scene.js'
+import {languageBank} from '../engine/languages.js'
+import {challengeBank} from '../engine/challenge.js'
+import {scene,paintScoreMountains} from './scene.js'
 import {sound} from './sound.js'
 import {gameHome} from './game.js'
 import {logbook,report} from './reports.js'
@@ -108,7 +110,8 @@ export async function boot(load,defaultPage='dashboard') {
     ctx.bank=loadPack(pack,id)
     ctx.drills=validate(packs).map(q=>({id:'drill-'+q.id,topic:q.topic,concept:q.concept,exercise:q.exercise,prompt:q.prompt,drill:true,mistakes:q.mistakes,
       answers:[{text:q.answer,aliases:q.aliases,note:q.note,tier:cfg.tiers[q.tier].id}]}))
-    ctx.all=[...ctx.bank,...ctx.drills]
+    ctx.daily=challengeBank(ctx.drills)
+    ctx.all=[...ctx.bank,...ctx.drills,...languageBank,...ctx.daily]
     ctx.byId=new Map(ctx.all.map(q=>[q.id,q]))
     key='cp:climb:v2:'+id
   }catch(error){
@@ -123,9 +126,7 @@ export async function boot(load,defaultPage='dashboard') {
     try {
       const raw=localStorage.getItem(key)
       if(!raw) return initial()
-      const parsed=JSON.parse(raw)
-      if(!goodSave(parsed,ctx.all)) throw new SyntaxError()
-      return parsed
+      return restoreSave(JSON.parse(raw),ctx.all)
     }catch(e) {
       offline=true
       ctx.warn(e instanceof SyntaxError?'damaged':'temporary')
@@ -220,6 +221,9 @@ export async function boot(load,defaultPage='dashboard') {
     return control
   }
   let landscape,day
+  const scoreCards=new ResizeObserver(entries=>{
+    for(const {target} of entries) if(target.isConnected) paintScoreMountains(target)
+  })
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   ctx.reduced=()=>ctx.settings.reduce||reduced.matches
   ctx.land=mode=>landscape=scene(ctx.reduced,mode)
@@ -233,6 +237,7 @@ export async function boot(load,defaultPage='dashboard') {
   ctx.draw=()=>{
     ctx.apply()
     landscape?.stop()
+    scoreCards.disconnect()
     landscape=null
     ctx.tick=ctx.escape=null
     ctx.say('')
@@ -248,6 +253,7 @@ export async function boot(load,defaultPage='dashboard') {
     root.replaceChildren()
     if(!playing) root.append(navigation(ctx,page))
     root.append(el('main',page==='climb'?'game':auth?'container account-page':'container',content))
+    for(const canvas of root.querySelectorAll('.score-mountains')) scoreCards.observe(canvas)
     document.title=(page==='report'?t('result'):auth || ['cv','jobs','settings','climb','history','insights','leaderboard'].includes(page)?t(page):page==='saved'?t('jobs'):t('dashboard'))+' · '+t('brand')
     window.scrollTo(0,0)
     landscape?.start()

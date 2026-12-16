@@ -289,9 +289,6 @@ textarea { display:block; resize:vertical; width:100%; flex:1; min-height:290px 
 .rank-row { display:grid; grid-template-columns:48px 1.5fr 1fr 1fr 1fr; align-items:center; padding:14px 0; border-top:1px solid var(--edge); gap:12px }
 .rank-number { display:grid; place-items:center; border-radius:12px; min-height:40px; font-weight:700 }
 .rank-row:first-of-type .rank-number { background:var(--sand); color:var(--amber) }
-.drill-options { margin:14px 0 }
-.base .drill-options .link { margin:4px 0 }
-.base .drill-options .primary { padding:10px 14px }
 @media(min-width:1021px) {
   .site-header nav { gap:clamp(8px,1.25vw,19px) }
   .site-header nav a { font-size:.88rem; gap:6px }

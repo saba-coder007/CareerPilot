@@ -1,41 +1,54 @@
 import {cfg,t,el,button,link,icon,tool,stat,tier,label,meters} from './elements.js'
-import {summary,launch,submit,tick,finish} from '../engine/expedition.js'
-import {ease,climbTime,totals} from '../engine/scoring.js'
+import {summary,launch,submit,tick,finish,isQuiz,reachedSummit,choiceOrder,nextQuestion,quizMoveMs} from '../engine/expedition.js'
+import {ease,climbTime} from '../engine/scoring.js'
 import {countdown} from '../engine/timer.js'
 import {remaining} from '../engine/daily.js'
-import {focusDrills} from '../engine/focus.js'
-import {practiceButton} from './insights.js'
+
+function difficulty() {
+  const bars=el('div','difficulty-bars')
+  for(let i=1;i<=cfg.dailyRounds;i++) {
+    const bar=el('i')
+    bar.style.height=(6+i*2)+'px'
+    bar.style.opacity=String(.25+.75*i/cfg.dailyRounds)
+    bars.append(bar)
+  }
+  return el('div','difficulty',bars,el('div','row between',el('span','',t('easyStart')),el('span','',t('expertFinish'))))
+}
+
+function celebrate(ctx,box) {
+  ctx.audio.play('fanfare')
+  if(ctx.reduced()) return
+  const confetti=el('div','summit-confetti')
+  confetti.setAttribute('aria-hidden','true')
+  for(let i=0;i<28;i++) {
+    const piece=el('i')
+    piece.style.left=(3+i*3.45)+'%'
+    piece.style.animationDelay=(i*137%560)+'ms'
+    piece.style.setProperty('--drift',((i%7)-3)*15+'px')
+    confetti.append(piece)
+  }
+  box.append(confetti)
+  setTimeout(()=>confetti.remove(),2600)
+}
 
 export function gameHome(ctx) {
+  if(ctx.data.run) return play(ctx)
   const left=remaining(ctx.data,Date.now())
-  const running=ctx.data.run
-  // With an uploaded CV, quick drills cover the topics of the roles the AI suggested.
-  const roleKeys=ctx.review?ctx.review.roles.map(r=>r.key):[]
-  const pool=focusDrills(ctx.drills,roleKeys)
-  const start=mode=>ctx.change(data=>launch(data,mode==='drill'?pool:ctx.bank,mode,Date.now()),()=>{
+  const daily=button(t('daily'),()=>ctx.change(data=>launch(data,ctx.daily,'daily',Date.now()),()=>{
     ctx.audio.play('start')
     ctx.draw()
-  })
-  const daily=button(t('daily'),()=>start('daily'),'primary')
+  }),'primary')
   daily.prepend(icon('play'))
   daily.disabled=!left
-  const practice=button(t('practice'),()=>start('practice'))
-  practice.prepend(icon('climb'))
-  const forCV=pool!==ctx.drills
-  const drillLabel=forCV?t('drillCV',{n:pool.length,role:ctx.review.roles[0].label}):t('drillText',{n:pool.length})
-  const drills=button(t('drill')+' · '+drillLabel,()=>start('drill'),forCV?'primary':'link')
-  drills.append(icon('arrow'))
-  const guide=el('details','guide',el('summary','',t('guide')),el('p','',t('rules')),
-    el('div','badges',...cfg.tiers.map(v=>el('span','tag',label(v.id)+' +'+v.points))))
-  const panel=el('div','base panel',el('span','kicker',icon('flag'),ctx.pack.title),
-    el('h1','',t('climb')),el('p','',t(ctx.review?'heroCV':'hero')),
-    el('div','row facts',el('span','',icon('question'),t('rounds',{n:cfg.rounds})),
-      el('span','',icon('clock'),t('time',{n:cfg.answer/1000})),el('span','',icon('climb'),t('top',{n:totals([]).max*cfg.meters}))),
-    el('div','row options',daily,practice),
+  const guide=el('details','guide',el('summary','',t('guide')),el('p','',t('quizRules')))
+  const panel=el('div','base panel',el('span','kicker',icon('flag'),t('dailyQuiz')),
+    el('h1','',t('climb')),el('p','',t('topicIntro')),
+    el('div','row facts',el('span','',icon('question'),t('rounds',{n:cfg.dailyRounds})),
+      el('span','',icon('clock'),t('sprint',{n:cfg.answer/1000})),el('span','',icon('zap'),t('perAnswer'))),
+    difficulty(),el('div','row options',daily),
     el('small','',left?t('remaining',{n:left,max:cfg.tries}):t('reset')),
-    el('div','row wrap drill-options',practiceButton(ctx),drills),guide)
+    el('small','refresh-note',icon('clock'),t('questionReset')),guide)
   if(!ctx.pack.reviewed) panel.append(el('small','pack-note',t('packLabel')))
-  if(running) return play(ctx)
   return el('section','basecamp',ctx.land('home').canvas,panel,
     el('div','row utility',link('leaderboard','tool',icon('trophy'),el('span','sr',t('leaderboard'))),link('history','light',icon('book'),t('history')),ctx.volume()))
 }
@@ -54,18 +67,79 @@ function play(ctx) {
       dialog.close()
       ctx.change(d=>d.run?.start===runStart?{...d,run:null}:d,ctx.draw)
     },'danger')
-    const dialog=el('dialog','panel',el('p','',t('quit')),el('div','row',cancel,exit))
+    const dialog=el('dialog','panel',el('p','',t(ctx.data.run.mode==='daily'?'quit':'quitPractice')),el('div','row',cancel,exit))
     dialog.onclose=()=>{dialog.remove();dock.querySelector('input')?.focus()}
     box.append(dialog)
     dialog.showModal()
   })
   box.append(hud,el('div','row utility',ctx.volume(),leave),card,dock)
   let token='',lastWarning=0,ring,waiting=false,delayScore=false
+  function quizCard(r,q,row) {
+    const timed=r.mode==='daily'
+    const chain=r.results.length-1-r.results.findLastIndex(item=>item.status!=='hit')
+    const streak=chain>=2?el('span','tag combo',icon('flame'),t('combo',{n:chain})):null
+    const title=el('div','row quiz-title',el('span','tag',t(q.topic)),streak)
+    const choose=(value)=>{
+      if(waiting) return
+      waiting=true
+      let ended
+      ctx.change(data=>{
+        const live=data.run
+        if(live?.start!==r.start || live.phase!==r.phase || live.results.length!==r.results.length) return data
+        const now=Date.now()
+        const run=row?nextQuestion(live,now):submit(live,ctx.all,value,now).run
+        if(run.phase==='done') {
+          ended=run
+          return finish(data,run)
+        }
+        return {...data,run}
+      },()=>{
+        waiting=false
+        if(!ctx.current(box)) return
+        if(ended) ctx.report(ended)
+        else update()
+      })
+    }
+    if(!row) {
+      if(timed) {
+        ring=el('strong','timer')
+        title.append(ring)
+      } else title.append(el('small','',t('relaxed')))
+      card.replaceChildren(title,el('h1','',q.prompt))
+      const answers=choiceOrder(q,r).map((choice,i)=>button(
+        el('span','choice-inner',el('b','',String.fromCharCode(65+i)),el('span','',choice)),
+        ()=>choose(choice),'quiz-choice'))
+      dock.append(el('div','quiz-choices',...answers))
+      ctx.say(q.prompt)
+      return
+    }
+    const result=row.tier?t('correct')+' +'+tier(row.tier).points:t(row.status==='wrong'?'wrong':row.status==='skip'?'skipLabel':'timeout')
+    if(r.phase==='climb') {
+      ctx.audio.play(row.tier?'submit':'reject')
+      card.replaceChildren(el('h1','',result))
+      ctx.say(result)
+      return
+    }
+    const answer=q.answers[0]
+    const next=button(t(r.results.length===r.ids.length?'seeScore':'nextQuiz'),()=>choose(null),'primary')
+    next.append(icon('arrow'))
+    title.append(el('strong',row.tier?'strong':'weak',result))
+    card.replaceChildren(title,el('p','quiz-recap',q.prompt))
+    if(!row.tier) card.append(el('small','',t('rightAnswer')))
+    card.append(el('h1','',answer.text),el('p','',answer.note))
+    const won=reachedSummit(r)
+    if(won) {
+      card.prepend(el('strong','summit-win',icon('trophy'),t('summitWin')))
+      celebrate(ctx,box)
+    }
+    dock.append(next)
+    ctx.say([won?t('summitWin'):result+'.',answer.text+'.',answer.note].join(' '))
+  }
   function show(r,q,row) {
     ctx.escape=()=>leave.click()
     const phase=r.phase,asking=phase==='answer',moving=phase==='climb'
     const current=r.results.length+Number(!row)
-    round.textContent=t('round',{n:current,max:cfg.rounds})
+    round.textContent=t('round',{n:current,max:r.ids.length})
     const headline=el('h1','',q.prompt)
     const type=el('span','kicker',t(q.topic))
     card.replaceChildren(type,headline)
@@ -75,6 +149,12 @@ function play(ctx) {
     dock.replaceChildren()
     ring=null
     lastWarning=0
+    if(q.choices) {
+      box.classList.add('quiz-game')
+      delayScore=false
+      quizCard(r,q,row)
+      return
+    }
     if(!row) {
       ring=el('strong','timer')
       if(!asking) {
@@ -199,13 +279,13 @@ function play(ctx) {
     const moving=r.phase==='climb'
     const row=moving || r.phase==='badge'?r.results.at(-1):null
     const question=ctx.byId.get(r.ids[r.results.length-Number(Boolean(row))])
-    const mark=r.phase+r.until
+    const mark=r.phase+'/'+r.until+'/'+r.results.length
     if(mark!==token) {
       token=mark
       show(r,question,row)
     }
     const total=summary(r)
-    const duration=moving?climbTime(row.tier):cfg[r.phase]
+    const duration=moving?(isQuiz(r)?quizMoveMs:climbTime(row.tier)):cfg[r.phase]
     const elapsed=duration-(r.until-now)
     const f=Math.max(0,elapsed/duration)
     const gain=moving && row.tier?tier(row.tier).points:0
@@ -216,7 +296,7 @@ function play(ctx) {
     }
     points.lastChild.textContent=(moving && delayScore?total.score-gain:score)+' / '+total.max
     height.lastChild.textContent=meters(score*cfg.meters)
-    land.update((ctx.reduced()?total.score:score)*cfg.meters,moving?row.tier??'slip':r.phase,f)
+    land.update((ctx.reduced()?total.score:score)*cfg.meters,moving?(row.tier==='correct'?'ridge':row.tier??'slip'):r.phase,f)
     if(ring) {
       const time=countdown(r.until,now)
       const urgent=r.phase==='answer' && time.urgent

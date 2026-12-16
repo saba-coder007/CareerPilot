@@ -2,6 +2,7 @@ import {cfg,t,button,el,link,icon,meters} from './elements.js'
 import {progress} from '../engine/progress.js'
 import {summary} from '../engine/expedition.js'
 import {dayKey} from '../engine/daily.js'
+import {scoreMountains} from './scene.js'
 import {reviewCV,roleList,jobSearches,roadmap} from '../engine/api.js'
 
 // The uploaded CV drives every page: the AI review, the roles, the job links and the roadmap.
@@ -250,7 +251,7 @@ export function dashboard(ctx) {
   const best=Math.max(0,...Object.values(state.days).map(d=>d.best??0))
   const date=new Date(now).toLocaleDateString(document.documentElement.lang,{weekday:'short',month:'long',day:'numeric',timeZone:cfg.timezone})
   const hero=el('section','feature',ctx.land('banner').canvas,el('div','banner-text',
-    el('span','kicker',icon('zap'),t('challenge')),el('h1','',t('climb')),el('p','',t(ctx.review?'heroCV':'hero')),
+    el('span','kicker',icon('zap'),t('challenge')),el('h1','',t('climb')),el('p','',t('topicIntro')),
     el('div','row wrap',link('climb','primary',t(info.active?'resume':'start'),icon('arrow')),
       el('small','',t('remaining',{n:info.remaining,max:cfg.tries})))))
   const days=n=>n===1?t('day'):t('days',{n})
@@ -262,7 +263,7 @@ export function dashboard(ctx) {
   const streak=el('section','panel streak',el('h2','',icon('flame'),t('streak')),
     el('strong','big',days(info.streak)),el('p','',t(info.week.at(-1).done?'doneToday':'streakTip')),week,
     el('div','row best',icon('trophy'),t('best'),el('b','',days(info.best))))
-  const recent=el('section','panel recent',el('div','row between wrap',el('h2','',icon('flag'),t('bestScore')),link('leaderboard','link',icon('trophy'),t('leaderboard'))),
+  const recent=el('section','panel recent mountain-card',scoreMountains(),el('div','row between wrap',el('h2','',icon('flag'),t('bestScore')),link('leaderboard','link',icon('trophy'),t('leaderboard'))),
     el('strong','big',best+' / '+summary({results:[]}).max),el('small','',t('daily')+' · '+meters(best*cfg.meters)))
   const last=state.history.at(0)
   if(last) recent.append(button(last.day+' · '+t(last.mode)+' · '+summary(last).score+'/'+summary(last).max,()=>ctx.report(last),'link'))

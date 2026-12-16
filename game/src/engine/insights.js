@@ -84,14 +84,23 @@ export function rankings(data,mode) {
   return entries.sort((a,b)=>b.score-a.score || b.day.localeCompare(a.day))
 }
 
-// Unverified friend comparisons carry only the pack, day and seven tier indices.
+// CP2 records daily hits. CP1 is retained for older seven-round reports.
 export function scoreCode(run,pack) {
   if(run.mode!=='daily') return ''
+  if(run.results.length===cfg.dailyRounds) {
+    return ['CP2',pack,run.day,run.results.map(r=>Number(r.status==='hit')).join('')].join('/')
+  }
   const marks=run.results.map(r=>cfg.tiers.findIndex(t=>t.id===r.tier)+1).join('')
   return ['CP1',pack,run.day,marks].join('/')
 }
 export function readScore(text,pack,day) {
   const code=text.trim().split(/\s+/).at(-1)
+  const daily='CP2/'+pack+'/'+day+'/'
+  if(code.startsWith(daily)) {
+    const hits=code.slice(daily.length)
+    if(hits.length!==cfg.dailyRounds || !/^[01]+$/.test(hits)) return null
+    return hits.replaceAll('0','').length*cfg.dailyTier.points
+  }
   const prefix='CP1/'+pack+'/'+day+'/'
   if(!code.startsWith(prefix)) return null
   const marks=code.slice(prefix.length)

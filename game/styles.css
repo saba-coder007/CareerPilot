@@ -8,6 +8,37 @@
 .facts span { display:flex; align-items:center; gap:6px }
 .facts .icon { color:var(--accent) }
 .options>* { flex:1; min-height:50px; padding-inline:12px }
+.difficulty { margin-bottom:18px; padding:12px 16px; background:var(--soft); border-radius:16px; font-weight:650; color:var(--accent); font-size:.8rem }
+.difficulty-bars { display:flex; align-items:end; gap:5px; margin:0 0 6px }
+.difficulty-bars i { flex:1; background:var(--accent); border-radius:4px 4px 2px 2px }
+.summit-win { display:flex; justify-content:center; align-items:center; gap:8px; color:var(--accent); font-size:1.45rem; margin-bottom:14px }
+.summit-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:4 }
+.summit-confetti i { position:absolute; top:-18px; width:8px; height:14px; border-radius:2px; background:#ffbd35; animation:summit-fall 1.9s ease-in forwards }
+.summit-confetti i:nth-child(3n) { background:#8056ff }
+.summit-confetti i:nth-child(3n+1) { background:#13bd9a }
+.summit-confetti i:nth-child(4n) { background:#ff7056; height:8px; border-radius:50% }
+@keyframes summit-fall { to { transform:translate(var(--drift),105dvh) rotate(620deg); opacity:0 } }
+@media(prefers-reduced-motion:reduce) { .summit-confetti { display:none } }
+.base .refresh-note { display:flex; gap:6px; align-items:center; margin:5px 0 12px }
+.refresh-note .icon { width:15px; height:15px; flex:none }
+.quiz-title { justify-content:center; margin-bottom:14px; flex-wrap:wrap }
+.quiz-title .timer { margin-left:auto }
+.quiz-title .combo { background:#fff0d5; color:#954006 }
+.quiz-game .prompt { overflow-wrap:anywhere }
+.quiz-game .quiz-recap { margin:0 0 12px; font-size:.9rem }
+.quiz-game .dock>.primary { justify-self:center; min-height:48px; padding:10px 24px }
+.quiz-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.quiz-choice { background:var(--panel); color:var(--ink); padding:14px; border:2px solid transparent; border-radius:16px; box-shadow:0 5px 0 var(--edge),0 10px 24px var(--shadowHud); font-weight:650; text-align:left }
+.choice-inner { display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
+.choice-inner b { background:var(--soft); color:var(--accent); width:32px; height:32px; display:grid; place-items:center; border-radius:10px; flex:none }
+.quiz-choice:hover,.quiz-choice:focus-visible { border-color:var(--accent) }
+.quiz-choice:active { transform:translateY(3px); box-shadow:none }
+@media(max-width:650px) {
+  .quiz-choices { grid-template-columns:1fr; gap:9px }
+  .quiz-choice { padding:8px 12px; font-size:.94rem }
+  .playing.quiz-game { min-height:690px }
+  .quiz-game .quiz-title { margin-bottom:8px }
+}
 .base small { display:block; margin-top:9px }
 .base .link { margin:20px 0 }
 .guide { border-top:1px solid var(--edge); padding-top:15px; font-size:.95rem; font-weight:600 }
@@ -71,6 +102,22 @@ dialog p { margin-bottom:20px }
 .topic { padding:10px 0; font-size:.89rem; border-bottom:1px solid var(--edge) }
 .topic span { margin-left:auto }
 .altitude { display:flex; flex-direction:column }
+.mountain-card { position:relative; isolation:isolate; overflow:hidden; background:var(--sky) }
+.score-mountains,.mountain-card::before { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.score-mountains { z-index:-2; image-rendering:pixelated }
+.mountain-card::before { content:""; z-index:-1; background:linear-gradient(100deg,var(--mist) 4%,var(--mistHeavy) 37%,var(--mistSoft) 51%,transparent 74%) }
+.summit-record { display:grid; justify-items:start; gap:7px; min-height:158px }
+.summit-record .big { margin:0 }
+.summit-record small,.recent.mountain-card small { color:var(--ink); max-width:62% }
+.recent.mountain-card .link { background:var(--frost); width:fit-content; border-radius:12px; padding:5px 9px; font-size:.85rem }
+.altitude.mountain-card::before { background:linear-gradient(100deg,var(--mist) 3%,var(--mistHeavy) 32%,var(--mistSoft) 54%,transparent 83%) }
+.mountain-card .milestone { color:var(--ink); border-radius:0 10px 10px 0; padding:3px 10px 3px 17px; background:var(--frost) }
+.mountain-card .chart { border-color:var(--accent) }
+@media(max-width:600px) {
+  .summit-record .score-mountains { width:155%; left:-44% }
+  .summit-record h2 { max-width:67% }
+  .recent.mountain-card>.link { font-size:.77rem }
+}
 .chart { position:relative; flex:1; min-height:260px; margin:32px 0 22px 34%; border-left:3px solid var(--edge) }
 .milestone,.marker { position:absolute; transform:translateY(50%); font-size:.91rem }
 .milestone { display:grid; padding-left:17px; font-weight:650 }

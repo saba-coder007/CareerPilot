@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadPack, packId, resolveAnswer, route, startRun, tick, submit, summary, goodSave, finish, launch } from '../src/engine/expedition.js'
+import { loadPack, packId, resolveAnswer, startRun, tick, submit, summary, goodSave, finish, launch } from '../src/engine/expedition.js'
 import sample from '../../packs/dev-sample.json' with {type:'json'}
 import { initial } from '../src/engine/daily.js'
 
@@ -99,8 +99,9 @@ test('confirming an alias records the canonical answer exactly once within the o
   assert.equal(submit(r,bank,typo,r.until,prompt.spelling).run.results[0].status,'timeout')
   assert.equal(submit(r,bank,'lsit',r.until-100,prompt.spelling).kind,'suggest')
 })
-test('same Tbilisi day, same daily order. Practice can use another seed',()=>{
-  assert.deepEqual(route(bank,'2026-12-15'),run.ids)
+test('custom packs keep their order within a Tbilisi half-day',()=>{
+  assert.deepEqual(startRun(bank,'daily',seed+1).ids,run.ids)
+  assert.notDeepEqual(startRun(bank,'daily',seed-43200000).ids,run.ids)
   assert.notDeepEqual(run.ids,startRun(bank,'daily',seed+86400000).ids)
   assert.equal(new Set(run.ids).size,7)
   assert.notDeepEqual(run.ids,startRun(bank,'practice',seed+1).ids)
