@@ -10,6 +10,7 @@ Privacy rules:
   and the user is told this in the UI (see PRIVACY.md).
 """
 
+import hashlib
 import json
 import os
 import socket
@@ -18,7 +19,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from app.ai.redact import redact
@@ -41,6 +42,17 @@ MAX_ITEMS = 4  # fewer, sharper points: shorter answer, faster review
 MAX_SKILLS = 15
 MAX_ITEM_CHARS = 300
 MAX_OUTPUT_TOKENS = 4096
+CACHE_SIZE = 50  # reviews kept in memory (never on disk) until the server stops
+
+# The score is the sum of five parts, 0-20 each. Fixed parts make the score steadier than
+# one free 0-100 guess, and the same CV gets the same score in Georgian and English.
+RUBRIC = {
+    "structure": "clear sections (summary, experience or projects, education, skills) in a logical order",
+    "impact": "results with action verbs and numbers, not only duties",
+    "skills": "relevant technical skills, backed up by projects or work that used them",
+    "clarity": "short, specific sentences; correct spelling and grammar; consistent format",
+    "readiness": "how ready it is to send for junior tech or data jobs today",
+}
 
 LANGUAGE_NAMES = {"en": "English", "ka": "Georgian"}
 
@@ -69,7 +81,7 @@ class Fix:
 
 @dataclass
 class Review:
-    score: int  # 0-100
+    score: int  # 0-100, the sum of the rubric parts
     summary: str
     strengths: list[str]
     fixes: list[Fix]
@@ -78,6 +90,7 @@ class Review:
     redacted: int = 0  # personal details removed before sending
     model: str = ""  # which Gemini model answered
     seconds: float = 0.0  # how long Gemini took
+    rubric: dict[str, int] = field(default_factory=dict)  # part -> 0-20
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -87,7 +100,11 @@ class Review:
 REVIEW_SCHEMA = {
     "type": "object",
     "properties": {
-        "score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "rubric": {
+            "type": "object",
+            "properties": {part: {"type": "integer", "minimum": 0, "maximum": 20} for part in RUBRIC},
+            "required": list(RUBRIC),
+        },
         "summary": {"type": "string"},
         "strengths": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_ITEMS},
         "fixes": {
@@ -109,7 +126,7 @@ REVIEW_SCHEMA = {
             "maxItems": 3,
         },
     },
-    "required": ["score", "summary", "strengths", "fixes", "skills", "roles"],
+    "required": ["rubric", "summary", "strengths", "fixes", "skills", "roles"],
 }
 
 
@@ -122,8 +139,13 @@ def build_messages(cv_text: str, lang: str) -> tuple[str, str]:
         "junior candidates for jobs in tech and data.\n"
         f"Write every text field in {language}. Keep technology names in English.\n"
         "Rules:\n"
-        "- score: 0-100 for how ready the CV is to send to employers.\n"
-        "- summary: 2 short sentences about the CV as a whole.\n"
+        "- rubric: score each part from 0 to 20. Judge only the content of the CV, never the "
+        "language it is written in or the language of your answer: the same CV must get the "
+        "same numbers in Georgian and English. 10 is average for a student CV, 18-20 only "
+        "for excellent. Contact details and links were removed on purpose, so do not take "
+        "points off for them.\n"
+        + "".join(f"  - {part}: {meaning}\n" for part, meaning in RUBRIC.items())
+        + "- summary: 2 short sentences about the CV as a whole.\n"
         "- Keep every text short: one sentence per point.\n"
         f"- strengths: up to {MAX_ITEMS} short points that are really in the CV.\n"
         f"- fixes: up to {MAX_ITEMS} most important problems, each with a concrete suggestion. "
@@ -144,8 +166,12 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
     key = api_key or load_api_key()
     if not key:
         raise AIUnavailable("No Gemini API key. Put GEMINI_API_KEY in the .env file.")
-    _use_one_call()
     safe = redact(cv_text)
+    fingerprint = hashlib.sha256(safe.text.encode("utf-8")).hexdigest()
+    cached = _cache.get((fingerprint, lang))
+    if cached:  # same CV, same language: no new AI call, same answer
+        return replace(cached, seconds=0.0)
+    _use_one_call()
     system, user = build_messages(safe.text, lang)
     started = time.monotonic()
     model, answer = _ask_with_retries(post or _post, system, user, key)
@@ -161,7 +187,22 @@ def review_cv(cv_text: str, lang: str, post=None, api_key: str | None = None) ->
     review.redacted = safe.removed
     review.model = model
     review.seconds = seconds
+    other = next((r for (f, _), r in _cache.items() if f == fingerprint), None)
+    if other:  # the CV was already scored in the other language: keep the same numbers
+        review.rubric, review.score = dict(other.rubric), other.score
+        review.skills, review.roles = list(other.skills), list(other.roles)
+    _remember((fingerprint, lang), review)
     return review
+
+
+_cache: dict[tuple[str, str], Review] = {}
+
+
+def _remember(key: tuple[str, str], review: Review) -> None:
+    """Keep the review in memory only. The key is a hash, not the CV text."""
+    _cache[key] = review
+    while len(_cache) > CACHE_SIZE:
+        _cache.pop(next(iter(_cache)))
 
 
 def _ask_with_retries(send, system: str, user: str, key: str) -> tuple[str, dict]:
@@ -215,7 +256,8 @@ def _payload(system: str, user: str, json_config: dict) -> dict:
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
         # maxOutputTokens stops a runaway answer; a full review needs far less.
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": MAX_OUTPUT_TOKENS, **json_config},
+        # temperature 0: the same CV should get the same answer each time.
+        "generationConfig": {"temperature": 0, "maxOutputTokens": MAX_OUTPUT_TOKENS, **json_config},
     }
 
 
@@ -261,10 +303,13 @@ def clean_review(data: dict) -> Review:
     """Keep only safe, expected values, even if the model returns something odd."""
     if not isinstance(data, dict):
         raise AIUnavailable("The AI answer could not be read. Try again.")
-    try:
-        score = int(data.get("score", 0))
-    except (TypeError, ValueError):
-        score = 0
+    rubric = {}
+    raw_rubric = data.get("rubric") if isinstance(data.get("rubric"), dict) else {}
+    for part in RUBRIC:
+        try:
+            rubric[part] = max(0, min(20, int(raw_rubric.get(part, 0))))
+        except (TypeError, ValueError):
+            rubric[part] = 0
     fixes = []
     for item in _list(data.get("fixes")):
         if isinstance(item, dict):
@@ -283,12 +328,13 @@ def clean_review(data: dict) -> Review:
         if role in ROLES_BY_KEY and role not in roles:
             roles.append(role)
     return Review(
-        score=max(0, min(100, score)),
+        score=sum(rubric.values()),
         summary=_text(data.get("summary"), limit=MAX_ITEM_CHARS * 2),
         strengths=[text for text in map(_text, _list(data.get("strengths"))) if text][:MAX_ITEMS],
         fixes=fixes[:MAX_ITEMS],
         skills=skills,
         roles=roles[:3],
+        rubric=rubric,
     )
 
 
