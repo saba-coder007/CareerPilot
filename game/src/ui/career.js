@@ -172,6 +172,7 @@ export function uploadPanel(ctx) {
   const choose=file=>{
     if(!file) return
     ctx.cvFile=file
+    ctx.interview=null
     name.textContent=file.name
     analyze.disabled=false
     status.textContent=''

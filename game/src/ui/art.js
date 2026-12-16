@@ -1,4 +1,5 @@
 const paths = {
+  interview:'M3 4h18v13H9l-6 4V4ZM7 9h10M7 13h6',
   insights:'M3 3v18h18M7 16v-5m5 5V5m5 11V8',
   codeMark:'M7 7l-5 5 5 5M17 7l5 5-5 5M14 3l-4 18',
   compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 7l-2.4 6.6L7 17l3.4-7Z',
