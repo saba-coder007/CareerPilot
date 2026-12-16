@@ -13,6 +13,7 @@ CareerPilot is built to keep your data on your side.
 ## Local mode (on your own computer)
 
 - CVs are processed in memory and discarded after the review. Only the redacted text goes to Gemini (see below).
+- While the server runs, the last reviews are kept in memory (never on disk), keyed by a hash of the redacted text, so the same CV gets the same score and uses no new AI call. Stopping the server clears them.
 - Nothing is logged or saved to disk by CareerPilot.
 - Job search buttons open the job sites directly. CareerPilot does not fetch or store their pages.
 

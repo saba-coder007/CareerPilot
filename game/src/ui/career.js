@@ -24,9 +24,11 @@ function gauge(score) {
   return meter
 }
 
+// Show the server's own reason (no key, limit used up, Gemini busy...) so it can be fixed.
 function problem(error) {
   if(error.message==='offline') return t('aiOffline')
-  return error.message && error.message!=='failed' ? error.message : t('aiFailed')
+  if(error.message && error.message!=='failed') return error.message
+  return error.status===503 ? t('reviewUnavailable') : t('aiFailed')
 }
 
 function chosenRole(ctx) {
@@ -60,6 +62,7 @@ function reviewPanel(ctx) {
     return out
   }
   out.append(el('div','row',gauge(review.score),el('div','',el('h2','',t('cvTitle')),el('p','',review.summary))))
+  if(review.rubric) out.append(rubricList(review.rubric))
   if(review.redacted) out.append(el('small','muted',t('redacted',{n:review.redacted})))
   if(review.lang!==lang()) out.append(el('p','note',t('otherLang')))
   if(review.empty_pages?.length) out.append(el('p','warning',t('emptyPages',{pages:review.empty_pages.join(', ')})))
@@ -82,6 +85,20 @@ function reviewPanel(ctx) {
     out.append(el('h3','',icon('jobs'),t('fitRoles')),chips)
   }
   return out
+}
+
+const RUBRIC=['structure','impact','skills','clarity','readiness']
+
+// The score is the sum of five parts (0-20 each), so the user sees where points were lost.
+function rubricList(rubric) {
+  const list=el('ul','plain-list rubric-list')
+  for(const part of RUBRIC) {
+    const value=Number(rubric[part] ?? 0)
+    const bar=el('div','road-bar',el('span'))
+    bar.firstChild.style.setProperty('--done',String(value/20))
+    list.append(el('li','',el('div','row between',el('span','',t('rubric_'+part)),el('b','',value+'/20')),bar))
+  }
+  return list
 }
 
 export function cvPage(ctx) {
@@ -128,7 +145,7 @@ export function cvPage(ctx) {
       if(ctx.current(box)) ctx.draw()
     }catch(error) {
       status.className='cv-status warning'
-      status.textContent=error.status===503?t('reviewUnavailable'):problem(error)
+      status.textContent=problem(error)
     }finally {
       ctx.busy=false
       analyze.disabled=!ctx.cvFile

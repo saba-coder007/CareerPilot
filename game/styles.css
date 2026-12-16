@@ -178,3 +178,5 @@ dialog p { margin-bottom:20px }
 .learn-link { color:var(--accent); font-weight:600 }
 .google-slot { min-height:44px; display:flex; align-items:center }
 .account-list .synced { color:var(--success); margin-top:6px }
+.rubric-list { display:grid; gap:10px; margin:14px 0 }
+.rubric-list li { display:grid; gap:4px }

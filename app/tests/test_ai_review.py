@@ -14,6 +14,7 @@ FAKE_KEY = "test-key-not-real"
 def fresh_limits(monkeypatch, tmp_path):
     """Each test starts with no calls used and no .env file."""
     monkeypatch.setattr(review_module, "_calls_used", 0)
+    monkeypatch.setattr(review_module, "_cache", {})
     monkeypatch.setattr(review_module, "ENV_FILE", tmp_path / ".env")
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "LLM_CALLS_PER_SESSION"):
         monkeypatch.delenv(name, raising=False)
@@ -25,7 +26,7 @@ def gemini_answer(data: dict) -> dict:
 
 
 GOOD = {
-    "score": 72,
+    "rubric": {"structure": 15, "impact": 14, "skills": 16, "clarity": 15, "readiness": 12},
     "summary": "Clear CV.",
     "strengths": ["Numbers in results"],
     "fixes": [{"problem": "No summary", "suggestion": "Add 2 lines on top."}],
@@ -42,6 +43,7 @@ def test_review_sends_redacted_text_and_cleans_the_answer():
         return gemini_answer(GOOD)
 
     result = review_cv(CV, "ka", post=fake_post, api_key=FAKE_KEY)
+    assert sent["payload"]["generationConfig"]["temperature"] == 0
 
     body = json.dumps(sent["payload"], ensure_ascii=False)
     assert "nika@example.com" not in body and "Nika Example" not in body
@@ -87,8 +89,8 @@ def test_settings_are_read_from_env_file():
 def test_call_limit_stops_extra_reviews(monkeypatch):
     monkeypatch.setenv("LLM_CALLS_PER_SESSION", "1")
     review_cv(CV, "en", post=lambda *args: gemini_answer(GOOD), api_key=FAKE_KEY)
-    with pytest.raises(AIUnavailable, match="limit"):
-        review_cv(CV, "en", post=lambda *args: gemini_answer(GOOD), api_key=FAKE_KEY)
+    with pytest.raises(AIUnavailable, match="limit"):  # a different CV needs a new call
+        review_cv(CV + "\nTeam lead.", "en", post=lambda *args: gemini_answer(GOOD), api_key=FAKE_KEY)
 
 
 def test_unreadable_answer_is_an_error():
@@ -97,8 +99,9 @@ def test_unreadable_answer_is_an_error():
 
 
 def test_odd_values_are_cleaned():
-    result = clean_review({"score": 250, "summary": 5, "strengths": "x", "fixes": [1], "roles": None})
-    assert result.score == 100
+    result = clean_review({"rubric": {"structure": 250, "impact": "x"}, "summary": 5,
+                           "strengths": "x", "fixes": [1], "roles": None})
+    assert result.score == 20 and result.rubric["structure"] == 20 and result.rubric["impact"] == 0
     assert result.summary == "" and result.strengths == [] and result.fixes == [] and result.roles == []
 
 
@@ -154,3 +157,35 @@ def test_always_busy_gives_a_clear_error(monkeypatch):
 
     with pytest.raises(AIUnavailable, match="busy"):
         review_cv(CV, "en", post=busy, api_key=FAKE_KEY)
+
+
+def test_score_is_the_sum_of_the_rubric():
+    review = clean_review({"rubric": {"structure": 20, "impact": 10, "skills": 5, "clarity": 0}})
+    assert review.score == 35 and review.rubric["readiness"] == 0
+
+
+def test_same_cv_again_uses_no_new_call(monkeypatch):
+    monkeypatch.setenv("LLM_CALLS_PER_SESSION", "1")
+    calls = []
+
+    def fake_post(url, payload, key):
+        calls.append(url)
+        return gemini_answer(GOOD)
+
+    first = review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
+    again = review_cv(CV, "en", post=fake_post, api_key=FAKE_KEY)
+    assert len(calls) == 1 and again.score == first.score
+
+
+def test_other_language_keeps_the_same_score():
+    english = {**GOOD, "rubric": {"structure": 13, "impact": 13, "skills": 13, "clarity": 13, "readiness": 13}}
+    answers = iter([english, GOOD])
+    first = review_cv(CV, "en", post=lambda *a: gemini_answer(next(answers)), api_key=FAKE_KEY)
+    second = review_cv(CV, "ka", post=lambda *a: gemini_answer(next(answers)), api_key=FAKE_KEY)
+    assert first.score == second.score == 65
+    assert second.rubric == first.rubric and second.roles == first.roles
+
+
+def test_cache_keeps_no_cv_text():
+    review_cv(CV, "en", post=lambda *a: gemini_answer(GOOD), api_key=FAKE_KEY)
+    assert all("Python" not in key[0] for key in review_module._cache)

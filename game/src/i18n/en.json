@@ -233,5 +233,10 @@
   "signingIn": "Signing in…",
   "later": "Continue without signing in",
   "synced": "Progress saved to your account",
-  "syncFailed": "Could not save progress to your account. It is still saved in this browser."
+  "syncFailed": "Could not save progress to your account. It is still saved in this browser.",
+  "rubric_structure": "Structure",
+  "rubric_impact": "Results and impact",
+  "rubric_skills": "Skills with proof",
+  "rubric_clarity": "Clarity and spelling",
+  "rubric_readiness": "Ready to send"
 }
