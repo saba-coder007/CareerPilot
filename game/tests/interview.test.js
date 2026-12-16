@@ -6,7 +6,8 @@ test('a single HR question is valid even when more were requested',()=>{
   const question={id:'q1',kind:'hr',text:'How do you handle conflicting priorities?',tip:''}
   const state=ask({...setup('dev'),kind:'hr'},[question],0)
   assert.equal(state.count,1)
-  assert.equal(submit(state,true,1).phase,'waiting')
+  assert.equal(submit(state,true,1).phase,'empty')
+  assert.equal(submit({...state,draft:'x'.repeat(30)},false,1).phase,'waiting')
   assert.equal(restart(state).kind,'hr')
 })
 
@@ -18,13 +19,21 @@ test('four mixed questions complete a five-question request and retry asks for f
   assert.equal(state.count,4)
   for(let i=0;i<4;i++) {
     assert.equal(state.phase,'asking')
-    state=submit(state,true,i)
+    state=i===0?submit({...state,draft:'x'.repeat(30)},false,i):submit(state,true,i)
   }
   assert.equal(state.phase,'waiting')
   const retry=restart(state)
   assert.ok(ready(retry))
   assert.equal(retry.count,5)
   assert.equal(retry.qa,undefined)
+})
+
+test('skipping every question ends without asking the AI',()=>{
+  let state=ask({...setup('dev'),count:3},sampleQuestions('en','mixed',3),0)
+  for(let i=0;i<3;i++) state=submit(state,true,i)
+  assert.equal(state.phase,'empty')
+  assert.equal(state.qa.every(pair=>pair.answer===''),true)
+  assert.equal(restart(state).phase,'setup')
 })
 
 test('empty and oversized question lists are rejected',()=>{

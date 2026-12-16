@@ -43,5 +43,8 @@ export function submit(state,skip,now) {
   if(state.phase!=='asking' || (!skip && !validAnswer(state.draft))) return state
   const {id,text}=state.questions[state.qa.length]
   const qa=[...state.qa,{id,question:text,answer:skip?'':state.draft.trim()}]
-  return {...state,qa,draft:'',deadline:now+120000,phase:qa.length===state.count?'waiting':'asking'}
+  const done=qa.length===state.count
+  // Every question skipped: there is nothing to review, so do not spend an AI call.
+  const phase=!done?'asking':qa.some(pair=>pair.answer)?'waiting':'empty'
+  return {...state,qa,draft:'',deadline:now+120000,phase}
 }
