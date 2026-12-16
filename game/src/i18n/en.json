@@ -1,9 +1,9 @@
 {
   "miOptionalCV": "You can practice without a CV.",
   "miCaseOne": "1 role-specific scenario",
-  "miHybrid": "Try a hybrid interview",
+  "miHybrid": "Practice without AI",
   "miCaseTip": "Explain how you would investigate, what you would change and how you would verify the result.",
-  "miBadge": "Hybrid practice",
+  "miBadge": "Practice without AI",
   "miIntro": "Practice answering interview questions in your own words.",
   "miMix": "Your question mix",
   "miCoreCount": "{n} from the CS question bank",
