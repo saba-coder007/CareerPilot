@@ -7,6 +7,8 @@ Uploaded CVs are read in memory, redacted, sent to Gemini, and never saved or lo
 
 import importlib.util
 import json
+import time
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
@@ -14,7 +16,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app.ai import coach
+from app.ai import coach, interview
 from app.ai.review import AIUnavailable, ai_status, review_cv
 from app.api.auth_routes import router as auth_router
 from app.cv import ocr
@@ -169,6 +171,52 @@ async def skills_ask(
     except AIUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"answer": answer, "questions_left": coach.questions_left(parsed.text, chosen.key)}
+
+
+@app.post("/api/interview/start")
+async def interview_start(
+    file: Annotated[UploadFile, File()],
+    role: Annotated[str, Form()],
+    lang: Annotated[str, Form()] = "en",
+    kind: Annotated[str, Form()] = "mixed",
+    count: Annotated[int, Form()] = 5,
+) -> dict:
+    """New mock interview questions from the CV and role. Nothing is stored."""
+    chosen = _role(role)
+    parsed = await _read_cv(file)
+    started = time.monotonic()
+    try:
+        questions = interview.start_interview(parsed.text, chosen.key, _lang(lang), kind, count)
+    except AIUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "questions": [asdict(question) for question in questions],
+        "label": chosen.label(_lang(lang)),
+        "seconds": round(time.monotonic() - started, 1),
+    }
+
+
+@app.post("/api/interview/feedback")
+async def interview_feedback(
+    file: Annotated[UploadFile, File()],
+    role: Annotated[str, Form()],
+    qa: Annotated[str, Form(max_length=30_000)],
+    lang: Annotated[str, Form()] = "en",
+) -> dict:
+    """Score the written answers of one mock interview. The answers are not stored."""
+    chosen = _role(role)
+    try:
+        items = json.loads(qa)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Bad answers.") from exc
+    parsed = await _read_cv(file)
+    try:
+        feedback = interview.interview_feedback(parsed.text, chosen.key, _lang(lang), items)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except AIUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return feedback.to_dict()
 
 
 @app.get("/api/jobs")
