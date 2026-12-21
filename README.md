@@ -78,8 +78,8 @@ CareerPilot gives no job guarantee and is not career or legal advice. AI-generat
 
 ## Authors and contributions
 
-- **saba-coder007** - app (CV, job links)
-- **Dev B** - game (Interview Climb)
+- **Saba Edisherashvili** ([saba-coder007](https://github.com/saba-coder007)) - app (CV, job links)
+- **Saba Kavtiashvili** - game (Interview Climb)
 
 ## License
 

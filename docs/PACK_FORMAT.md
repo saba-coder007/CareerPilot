@@ -1,7 +1,7 @@
 # Pack format (v1)
 
 A **pack** is one JSON file in `packs/` with question rounds for Interview Climb.
-It is the contract between the Python app (Dev A) and the game (Dev B).
+It is the contract between the Python app (Saba Edisherashvili) and the game (Saba Kavtiashvili).
 The machine-readable version is [`packs/pack.schema.json`](../packs/pack.schema.json).
 If you change one, change the other in the same pull request.
 
